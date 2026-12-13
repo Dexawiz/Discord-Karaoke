@@ -1,0 +1,11 @@
+{
+  "name": "discord-karaoke",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A real-time multiplayer karaoke application for Discord Activities.",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "author": "Nazar Popovych"
+}
