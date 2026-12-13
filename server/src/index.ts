@@ -2,6 +2,7 @@ import express from "express";
 import { createServer } from "node:http";
 import WebSocket, { WebSocketServer } from "ws";
 import { randomUUID } from "node:crypto";
+import type { ServerMessage } from "@karaoke/shared";
 
 const app = express();
 const PORT = 3000;
@@ -38,10 +39,16 @@ const wss = new WebSocketServer({
 
 wss.on("connection", (socket) => {
     const clientId = randomUUID();
+
     console.log("Client connected with ID:", clientId);
 
     socket.on("error", (error) => {
         console.error("WebSocket error:", error);
+    });
+
+    sendMessage(socket, {
+        type: "CONNECTED",
+        clientId: clientId
     });
 
     broadcastOnlineCount();
@@ -51,11 +58,11 @@ wss.on("connection", (socket) => {
 
         console.log("Received:", message);
 
-        broadcast(JSON.stringify({
+        broadcast({
             type: "MESSAGE",
-            sender: clientId,
+            senderId: clientId,
             message: message
-        }));
+        });
     });
 
     socket.on("close", () => {
@@ -65,22 +72,32 @@ wss.on("connection", (socket) => {
     });
 });
 
-server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-});
+function sendMessage(
+    socket: WebSocket,
+    message: ServerMessage
+): void {
+    if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(message));
+    }
+}
 
+function broadcast(message: ServerMessage): void {
+    const payload = JSON.stringify(message);
 
-function broadcast(message: string): void {
     wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
-            client.send(message);
+            client.send(payload);
         }
     });
 }
 
 function broadcastOnlineCount(): void {
-    broadcast(JSON.stringify({
+    broadcast({
         type: "ONLINE_COUNT",
         count: wss.clients.size
-    }));
+    });
 }
+
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});

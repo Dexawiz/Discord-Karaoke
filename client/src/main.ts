@@ -103,11 +103,6 @@ async function initialize(): Promise<void> {
 void initialize();
 
 const socket = connectWebSocket();
-
-socket.addEventListener("open", () => {
-    socket.send("Hello from client!");
-});
-
 const button = document.querySelector<HTMLButtonElement>("#send-button");
 const input = document.querySelector<HTMLInputElement>("#message-input");
 

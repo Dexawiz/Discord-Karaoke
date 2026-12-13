@@ -1,3 +1,4 @@
+import type { ServerMessage } from "@karaoke/shared";
 export function connectWebSocket(): WebSocket {
     const protocol = window.location.protocol === "https:"
         ? "wss:"
@@ -13,15 +14,28 @@ export function connectWebSocket(): WebSocket {
 
     socket.addEventListener("message", (event) => {
         try {
-            const data = JSON.parse(event.data);
+            const data = JSON.parse(event.data) as ServerMessage;
 
-            console.log("Received:", data);
+            switch (data.type) {
+                case "ONLINE_COUNT": {
+                    const element =
+                        document.getElementById("online-count");
 
-            if (data.type === "ONLINE_COUNT") {
-                const onlineCount = document.getElementById("online-count");
+                    if (element) {
+                        element.textContent = `Online: ${data.count}`;
+                    }
 
-                if (onlineCount) {
-                    onlineCount.textContent = `Online: ${data.count}`;
+                    break;
+                }
+
+                case "MESSAGE": {
+                    console.log(`${data.senderId}: ${data.message}`);
+                    break;
+                }
+
+                case "CONNECTED": {
+                    console.log(`Connected with client ID: ${data.clientId}`);
+                    break;
                 }
             }
         } catch (error) {

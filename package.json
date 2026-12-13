@@ -5,7 +5,8 @@
   "description": "A real-time multiplayer karaoke application for Discord Activities.",
   "workspaces": [
     "client",
-    "server"
+    "server",
+    "shared"
   ],
   "author": "Nazar Popovych"
 }
