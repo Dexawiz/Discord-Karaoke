@@ -1,4 +1,4 @@
-
+import { connectWebSocket } from "./websocket";
 import "./style.css";
 
 // Types
@@ -101,3 +101,26 @@ async function initialize(): Promise<void> {
 }
 
 void initialize();
+
+const socket = connectWebSocket();
+
+socket.addEventListener("open", () => {
+    socket.send("Hello from client!");
+});
+
+const button = document.querySelector<HTMLButtonElement>("#send-button");
+const input = document.querySelector<HTMLInputElement>("#message-input");
+
+button?.addEventListener("click", () => {
+    if (socket.readyState !== WebSocket.OPEN) {
+        console.warn("WebSocket is not connected");
+        return;
+    }
+
+    const message = input?.value.trim();
+
+    if (message && input) {
+        socket.send(message);
+        input.value = "";
+    }
+});
