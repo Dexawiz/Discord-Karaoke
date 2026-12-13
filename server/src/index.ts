@@ -1,6 +1,7 @@
 import express from "express";
 import { createServer } from "node:http";
 import WebSocket, { WebSocketServer } from "ws";
+import { randomUUID } from "node:crypto";
 
 const app = express();
 const PORT = 3000;
@@ -36,33 +37,50 @@ const wss = new WebSocketServer({
 });
 
 wss.on("connection", (socket) => {
-    console.log("Client connected");
+    const clientId = randomUUID();
+    console.log("Client connected with ID:", clientId);
 
     socket.on("error", (error) => {
         console.error("WebSocket error:", error);
     });
 
-    socket.send(JSON.stringify({
-        type: "CONNECTED",
-        message: "Welcome to Discord Karaoke!"
-    }));
+    broadcastOnlineCount();
 
     socket.on("message", (data) => {
         const message = data.toString();
 
         console.log("Received:", message);
 
-        socket.send(JSON.stringify({
-            type: "ECHO",
+        broadcast(JSON.stringify({
+            type: "MESSAGE",
+            sender: clientId,
             message: message
         }));
     });
 
     socket.on("close", () => {
-        console.log("Client disconnected");
+        console.log("Client disconnected with ID:", clientId);
+
+        broadcastOnlineCount();
     });
 });
 
 server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+
+function broadcast(message: string): void {
+    wss.clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+            client.send(message);
+        }
+    });
+}
+
+function broadcastOnlineCount(): void {
+    broadcast(JSON.stringify({
+        type: "ONLINE_COUNT",
+        count: wss.clients.size
+    }));
+}

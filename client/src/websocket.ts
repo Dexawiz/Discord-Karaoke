@@ -12,7 +12,21 @@ export function connectWebSocket(): WebSocket {
     });
 
     socket.addEventListener("message", (event) => {
-        console.log("Received:", event.data);
+        try {
+            const data = JSON.parse(event.data);
+
+            console.log("Received:", data);
+
+            if (data.type === "ONLINE_COUNT") {
+                const onlineCount = document.getElementById("online-count");
+
+                if (onlineCount) {
+                    onlineCount.textContent = `Online: ${data.count}`;
+                }
+            }
+        } catch (error) {
+            console.error("Failed to process message:", error);
+        }
     });
 
     socket.addEventListener("close", () => {
