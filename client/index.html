@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
     <title>Discord Karaoke</title>
 </head>
 <body>
@@ -11,9 +12,35 @@
         <p id="app-version"></p>
         <p id="app-description"></p>
         <p id="server-status">Connecting to server...</p>
-        <input id="message-input" type="text" />
-        <button id="send-button">Send message</button>
         <p id="online-count">Online: 0</p>
+
+        <section>
+            <h2>Rooms</h2>
+
+            <input id="room-input"
+                   type="text"
+                   placeholder="Room ID"
+                   maxlength="64" />
+
+            <button id="join-room-button">Join room</button>
+            <button id="leave-room-button">Leave room</button>
+
+            <p id="current-room">No room joined</p>
+            <p id="room-members">Room members: 0</p>
+        </section>
+
+        <section>
+            <h2>Chat</h2>
+
+            <div id="chat-messages"></div>
+
+            <input id="message-input"
+                   type="text"
+                   placeholder="Write a message..."
+                   maxlength="500" />
+
+            <button id="send-button">Send</button>
+        </section>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

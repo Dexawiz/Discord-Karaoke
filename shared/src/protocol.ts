@@ -1,44 +1,71 @@
-export interface OnlineCountMessage {
-    type: "ONLINE_COUNT";
-    count: number;
-}
+import { z } from "zod";
 
-export interface ChatMessage {
-    type: "MESSAGE";
-    senderId: string;
-    message: string;
-}
+// Server → Client
 
-export interface ConnectMessage {
-    type: "CONNECTED";
-    clientId: string;
-}
+export const OnlineCountSchema = z.object({
+    type: z.literal("ONLINE_COUNT"),
+    count: z.number().int().nonnegative()
+});
 
-export type ServerMessage =
-    | OnlineCountMessage
-    | ChatMessage
-    | ConnectMessage;
+export const ChatMessageSchema = z.object({
+    type: z.literal("MESSAGE"),
+    senderId: z.string().uuid(),
+    message: z.string()
+});
+
+export const ConnectedSchema = z.object({
+    type: z.literal("CONNECTED"),
+    clientId: z.string().uuid()
+});
+
+export const ErrorMessageSchema = z.object({
+    type: z.literal("ERROR"),
+    message: z.string()
+});
+
+export const RoomStateSchema = z.object({
+    type: z.literal("ROOM_STATE"),
+    roomId: z.string(),
+    members: z.array(z.string().uuid())
+});
+
+export const RoomLeftSchema = z.object({
+    type: z.literal("ROOM_LEFT")
+});
+
+export const ServerMessageSchema = z.discriminatedUnion("type", [
+    OnlineCountSchema,
+    ChatMessageSchema,
+    ConnectedSchema,
+    ErrorMessageSchema,
+    RoomStateSchema,
+    RoomLeftSchema
+]);
 
 
-const message1: ServerMessage = {
-    type: "ONLINE_COUNT",
-    count: 3
-};
+export type ServerMessage = z.infer<typeof ServerMessageSchema>;
 
-const message2: ServerMessage = {
-    type: "MESSAGE",
-    senderId: "123",
-    message: "Hello!"
-};
 
-function handleMessage(data: ServerMessage): void {
-    if (data.type === "ONLINE_COUNT") {
-        console.log(data.count);
-    }
+// Client → Server
 
-    if (data.type === "MESSAGE") {
-        console.log(data.senderId);
-        console.log(data.message);
-    }
-}
+export const ChatCommandSchema = z.object({
+    type: z.literal("CHAT"),
+    message: z.string().trim().min(1).max(500)
+});
 
+export const JoinRoomSchema = z.object({
+    type: z.literal("JOIN_ROOM"),
+    roomId: z.string().trim().min(1).max(64)
+});
+
+export const LeaveRoomSchema = z.object({
+    type: z.literal("LEAVE_ROOM")
+});
+
+export const ClientMessageSchema = z.discriminatedUnion("type", [
+    ChatCommandSchema,
+    JoinRoomSchema,
+    LeaveRoomSchema
+]);
+
+export type ClientMessage = z.infer<typeof ClientMessageSchema>;

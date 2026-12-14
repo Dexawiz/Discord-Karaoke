@@ -1,76 +1,27 @@
-import { connectWebSocket } from "./websocket";
 import "./style.css";
 
-// Types
+import {
+    checkServer,
+    fetchInfo
+} from "./api/appApi";
 
-interface HealthResponse {
-    status: string;
-    service: string;
-}
+import {
+    renderAppInfo,
+    renderServerStatus,
+    renderOnlineCount
+} from "./ui/appView";
 
-interface AppInfo {
-    name: string;
-    version: string;
-    description: string;
-}
+import {
+    connectWebSocket,
+    sendCommand
+} from "client/src/websocket/websocket.ts";
 
-// API
+import {
+    handleServerMessage,
+    resetRoom
+} from "./websocket/messageHandler";
 
-async function fetchJson<T>(url: string): Promise<T> {
-    const response = await fetch(url);
-
-    if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
-    }
-
-    return await response.json() as T;
-}
-
-async function checkServer(): Promise<HealthResponse> {
-    return fetchJson<HealthResponse>("/api/health");
-}
-
-async function fetchInfo(): Promise<AppInfo> {
-    return fetchJson<AppInfo>("/api/info");
-}
-
-// UI
-
-function renderAppInfo(info: AppInfo): void {
-    const nameElement = document.getElementById("app-name");
-    const versionElement = document.getElementById("app-version");
-    const descriptionElement = document.getElementById("app-description");
-
-    if (nameElement) {
-        nameElement.textContent = info.name;
-    }
-
-    if (versionElement) {
-        versionElement.textContent = `Version: ${info.version}`;
-    }
-
-    if (descriptionElement) {
-        descriptionElement.textContent = info.description;
-    }
-}
-
-function renderServerStatus(isOnline: boolean): void {
-    const element = document.getElementById("server-status");
-
-    if (!element) {
-        return;
-    }
-
-    element.textContent = isOnline
-        ? "Server online"
-        : "Server offline";
-
-    element.style.color = isOnline
-        ? "#23a559"
-        : "#ed4245";
-}
-
-// Initialization
+// HTTP initialization
 
 async function initialize(): Promise<void> {
     try {
@@ -83,8 +34,6 @@ async function initialize(): Promise<void> {
             return;
         }
 
-        console.log("Server response:", health);
-
     } catch (error) {
         renderServerStatus(false);
         console.error("Server connection failed:", error);
@@ -96,26 +45,75 @@ async function initialize(): Promise<void> {
         renderAppInfo(info);
 
     } catch (error) {
-        console.error("Failed to fetch application info:", error);
+        console.error("Failed to fetch app info:", error);
     }
 }
 
-void initialize();
+// WebSocket initialization
 
-const socket = connectWebSocket();
-const button = document.querySelector<HTMLButtonElement>("#send-button");
-const input = document.querySelector<HTMLInputElement>("#message-input");
+const socket = connectWebSocket(
+    handleServerMessage,
+    () => {
+        resetRoom();
+        renderOnlineCount(0);
+    }
+);
 
-button?.addEventListener("click", () => {
-    if (socket.readyState !== WebSocket.OPEN) {
-        console.warn("WebSocket is not connected");
+// Chat
+
+const sendButton =
+    document.querySelector<HTMLButtonElement>("#send-button");
+
+const messageInput =
+    document.querySelector<HTMLInputElement>("#message-input");
+
+sendButton?.addEventListener("click", () => {
+    const message = messageInput?.value.trim();
+
+    if (!message || !messageInput) {
         return;
     }
 
-    const message = input?.value.trim();
+    const sent = sendCommand(socket, {
+        type: "CHAT",
+        message
+    });
 
-    if (message && input) {
-        socket.send(message);
-        input.value = "";
+    if (sent) {
+        messageInput.value = "";
     }
 });
+
+// Rooms
+
+const roomInput =
+    document.querySelector<HTMLInputElement>("#room-input");
+
+const joinButton =
+    document.querySelector<HTMLButtonElement>("#join-room-button");
+
+const leaveButton =
+    document.querySelector<HTMLButtonElement>("#leave-room-button");
+
+joinButton?.addEventListener("click", () => {
+    const roomId = roomInput?.value.trim();
+
+    if (!roomId) {
+        return;
+    }
+
+    sendCommand(socket, {
+        type: "JOIN_ROOM",
+        roomId
+    });
+});
+
+leaveButton?.addEventListener("click", () => {
+    sendCommand(socket, {
+        type: "LEAVE_ROOM"
+    });
+});
+
+// Start application
+
+void initialize();
