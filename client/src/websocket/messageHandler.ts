@@ -5,7 +5,7 @@ import { renderOnlineCount } from "../ui/appView";
 import {
     renderRoomState,
     renderRoomLeft
-} from "../ui/roomview";
+} from "../ui/roomView";
 
 import {
     renderChatMessage,

@@ -14,12 +14,19 @@ import {
 import {
     connectWebSocket,
     sendCommand
-} from "client/src/websocket/websocket.ts";
+} from "./websocket/websocket";
 
 import {
     handleServerMessage,
     resetRoom
 } from "./websocket/messageHandler";
+
+import { initializeDiscordSdk } from "./discord/discordSdk";
+
+import {
+    renderDiscordStatus,
+    renderDiscordInfo
+} from "./ui/discordView";
 
 // HTTP initialization
 
@@ -46,6 +53,30 @@ async function initialize(): Promise<void> {
 
     } catch (error) {
         console.error("Failed to fetch app info:", error);
+    }
+}
+
+async function initializeDiscord(): Promise<void> {
+    try {
+        const sdk = await initializeDiscordSdk();
+
+        if (!sdk) {
+            renderDiscordStatus("Browser mode");
+            return;
+        }
+
+        renderDiscordStatus("Discord connected");
+
+        renderDiscordInfo(
+            sdk.instanceId,
+            sdk.channelId,
+            sdk.guildId
+        );
+
+    } catch (error) {
+        renderDiscordStatus("Discord connection failed");
+
+        console.error("Discord initialization failed:", error);
     }
 }
 
@@ -117,3 +148,4 @@ leaveButton?.addEventListener("click", () => {
 // Start application
 
 void initialize();
+void initializeDiscord();
