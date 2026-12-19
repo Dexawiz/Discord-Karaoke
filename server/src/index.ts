@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { appRoutes } from "./routes/appRoutes.js";
 import { setupWebSocketServer } from "./websocket/websocketServer.js";
+import { authRoutes } from "./routes/authRoutes.js";
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.use(express.json());
 // HTTP API
 
 app.use("/api", appRoutes);
+app.use("/auth", authRoutes);
 
 // Static frontend files
 

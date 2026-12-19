@@ -32,3 +32,22 @@ export function renderDiscordInfo(
         guildElement.textContent = `Guild ID: ${guildId ?? "N/A"}`;
     }
 }
+
+export function renderDiscordUser(
+    username: string,
+    userId: string
+): void {
+    const usernameElement =
+        document.getElementById("discord-username");
+
+    const userIdElement =
+        document.getElementById("discord-user-id");
+
+    if (usernameElement) {
+        usernameElement.textContent = `Username: ${username}`;
+    }
+
+    if (userIdElement) {
+        userIdElement.textContent = `User ID: ${userId}`;
+    }
+}

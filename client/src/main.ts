@@ -25,8 +25,11 @@ import { initializeDiscordSdk } from "./discord/discordSdk";
 
 import {
     renderDiscordStatus,
-    renderDiscordInfo
+    renderDiscordInfo,
+    renderDiscordUser
 } from "./ui/discordView";
+
+import { authenticateDiscord } from "./discord/discordAuth";
 
 // HTTP initialization
 
@@ -73,13 +76,23 @@ async function initializeDiscord(): Promise<void> {
             sdk.guildId
         );
 
+        renderDiscordStatus("Authenticating...");
+
+        const user = await authenticateDiscord(sdk);
+
+        renderDiscordUser(
+            user.username,
+            user.id
+        );
+
+        renderDiscordStatus("Discord authenticated");
+
     } catch (error) {
-        renderDiscordStatus("Discord connection failed");
+        renderDiscordStatus("Discord authentication failed");
 
         console.error("Discord initialization failed:", error);
     }
 }
-
 // WebSocket initialization
 
 const socket = connectWebSocket(
