@@ -1,4 +1,5 @@
 import "./style.css";
+import { musicPanel } from "./ui/musicPanel";
 import { voicePanel } from "./ui/voicePanel";
 
 import {
@@ -111,12 +112,18 @@ function startSocket(ticket?: string): void {
             if (ticket) renderDiscordStatus("Discord authenticated");
             else setRoomControls(true);
         }
-        if (ticket && data.type === "VOICE_STATE") voicePanel.update(connection, data.status);
+        if (ticket && data.type === "VOICE_STATE") {
+            voicePanel.update(connection, data.status);
+            musicPanel.connect(data.status === "ready" ? connection : null);
+        }
+        if (data.type === "MUSIC_STATE") musicPanel.render(data);
+        if (data.type === "MUSIC_ERROR") musicPanel.error(data.message);
         if (data.type === "VOICE_ERROR") voicePanel.error(data.message);
         if (data.type === "ROOM_STATE") setChat(true);
         if (data.type === "ROOM_LEFT") setChat(false);
         handleServerMessage(data);
     }, () => {
+        musicPanel.connect(null);
         voicePanel.hide();
         socket = undefined;
         setChat(false);

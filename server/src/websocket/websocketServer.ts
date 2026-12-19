@@ -8,16 +8,21 @@ import type { Identity } from "./tickets.js";
 import { authenticate } from "./authHandler.js";
 import { handleRoomCommand, broadcastRoomState } from "./messageHandler.js";
 import { sendMessage, broadcastOnlineCount, type Clients } from "./messaging.js";
+import { bindMusicEvents, createMusicHandler } from "./musicHandler.js";
 import { bindVoiceEvents, createVoiceHandler } from "./voiceHandler.js";
 
 export function setupWebSocketServer(server: Server, voice?: VoiceManager): WebSocketServer {
     const rooms = new RoomManager();
     const clients: Clients = new Map();
     const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024 });
-    if (voice) bindVoiceEvents(voice, clients);
+    if (voice) {
+        bindVoiceEvents(voice, clients);
+        bindMusicEvents(voice, clients);
+    }
 
     wss.on("connection", socket => {
         const clientId = randomUUID();
+        const handleMusic = createMusicHandler(voice);
         const handleVoice = createVoiceHandler(voice);
         let checking = false;
         const timer = setTimeout(() => socket.close(1008, "Login timeout"), 12000);
@@ -31,6 +36,8 @@ export function setupWebSocketServer(server: Server, voice?: VoiceManager): WebS
                 broadcastRoomState(room, clients);
                 const status = voice?.status(identity.instanceId) ?? "idle";
                 sendMessage(socket, { type: "VOICE_STATE", status });
+                const music = voice?.musicState(identity.instanceId);
+                if (music) sendMessage(socket, music);
             }
             broadcastOnlineCount(clients);
         }
@@ -63,6 +70,9 @@ export function setupWebSocketServer(server: Server, voice?: VoiceManager): WebS
                     case "AUTH":
                     case "GUEST":
                         return socket.close(1008, "Already connected");
+                    case "MUSIC":
+                        await handleMusic(client, data.action);
+                        return;
                     case "VOICE_JOIN":
                     case "VOICE_LEAVE":
                         await handleVoice(client, data.type);

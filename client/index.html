@@ -34,6 +34,20 @@
                 <h2>Voice</h2>
                 <button type="button" id="voice-toggle">Connect to voice</button>
                 <p id="voice-status" role="status"></p>
+                <section id="music" hidden aria-label="Music player">
+                    <div class="track">
+                        <span class="art" aria-hidden="true">♫</span>
+                        <div><strong id="music-title">Night Tram</strong>
+                            <small id="music-label">Instrumental demo</small></div>
+                        <time id="music-clock">0:00 / 0:32</time>
+                    </div>
+                    <progress id="music-progress" max="32000" value="0" aria-label="Playback position"></progress>
+                    <div class="controls">
+                        <button type="button" id="music-toggle">Play</button>
+                        <button type="button" id="music-stop" disabled>Stop</button>
+                    </div>
+                    <div id="music-error" role="alert"></div>
+                </section>
             </div>
             <h2>Chat</h2>
 

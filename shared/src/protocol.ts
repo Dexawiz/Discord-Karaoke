@@ -34,7 +34,19 @@ export const RoomLeftSchema = z.object({
     type: z.literal("ROOM_LEFT")
 });
 
+const MusicStateSchema = z.object({
+    type: z.literal("MUSIC_STATE"),
+    title: z.string(),
+    durationMs: z.number().positive(),
+    positionMs: z.number().nonnegative(),
+    status: z.enum(["idle", "buffering", "playing", "paused"]),
+    error: z.string().optional()
+});
+export type MusicState = z.infer<typeof MusicStateSchema>;
+
 export const ServerMessageSchema = z.discriminatedUnion("type", [
+    MusicStateSchema,
+    z.object({ type: z.literal("MUSIC_ERROR"), message: z.string() }),
     OnlineCountSchema,
     ChatMessageSchema,
     ConnectedSchema,
@@ -72,7 +84,11 @@ export const LeaveRoomSchema = z.object({
     type: z.literal("LEAVE_ROOM")
 });
 
+const MusicActionSchema = z.enum(["PLAY", "PAUSE", "RESUME", "STOP"]);
+export type MusicAction = z.infer<typeof MusicActionSchema>;
+
 export const ClientMessageSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("MUSIC"), action: MusicActionSchema }).strict(),
     z.object({
         type: z.literal("AUTH"),
         ticket: z.string().uuid()

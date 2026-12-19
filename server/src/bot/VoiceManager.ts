@@ -1,3 +1,5 @@
+import { MusicPlayer } from "../music/MusicPlayer.js";
+import type { MusicAction, MusicState } from "@karaoke/shared";
 import {
     ChannelType,
     PermissionFlagsBits,
@@ -23,6 +25,7 @@ export interface VoiceTarget {
 }
 
 interface Session {
+    music?: MusicPlayer;
     target: VoiceTarget;
     connection: VoiceConnection;
     status: VoiceStatus;
@@ -42,6 +45,31 @@ export class VoiceManager {
         private readonly client: Client,
         private readonly join = joinVoiceChannel
     ) {}
+
+    onMusic: (instance: string, state: MusicState) => void = () => {};
+
+    musicState(instance: string): MusicState | undefined {
+        for (const session of this.sessions.values()) {
+            if (session.target.instanceId === instance) return session.music?.snapshot();
+        }
+    }
+
+    controlMusic(target: VoiceTarget, action: MusicAction): void {
+        const { guildId, channelId, instanceId, userId } = target;
+        const session = this.sessions.get(guildId);
+        const guild = this.client.guilds.cache.get(guildId);
+        if (!this.client.isReady() || !session || session.status !== "ready" ||
+            session.connection.state.status !== VoiceConnectionStatus.Ready ||
+            session.target.instanceId !== instanceId || session.target.channelId !== channelId ||
+            guild?.voiceStates.cache.get(userId)?.channelId !== channelId ||
+            guild.members.me?.voice.channelId !== channelId) {
+            throw new Error("Join the same voice channel as the bot");
+        }
+        session.music ??= new MusicPlayer(session.connection, state => {
+            if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
+        });
+        session.music.command(action);
+    }
 
     // Get current voice status
 
@@ -75,6 +103,7 @@ export class VoiceManager {
         }
 
         this.sessions.delete(guildId);
+        session.music?.destroy();
 
         if (
             session.connection.state.status !==

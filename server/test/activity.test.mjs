@@ -30,7 +30,17 @@ test("Activity identity, room isolation and local guests", { timeout: 8000 }, as
     const server = createServer(app);
     const releases = [];
     const commands = [];
+    const tracks = new Map();
     const wss = setupWebSocketServer(server, {
+        musicState: id => tracks.get(id),
+        controlMusic(target, action) {
+            const state = {
+                type: "MUSIC_STATE", title: "Night Tram", durationMs: 32000,
+                positionMs: 1200, status: action === "PAUSE" ? "paused" : "playing"
+            };
+            tracks.set(target.instanceId, state);
+            this.onMusic(target.instanceId, state);
+        },
         release: id => releases.push(id),
         status: () => commands.length ? "ready" : "idle",
         command: async (target, action) => commands.push({target, action})
@@ -90,18 +100,26 @@ test("Activity identity, room isolation and local guests", { timeout: 8000 }, as
     assert.deepEqual(commands, [{action:"VOICE_JOIN", target:{
         userId:"1", instanceId:"a", guildId:"1000", channelId:"2000"
     }}]);
+    b.send({ type: "MUSIC", action: "PLAY" });
+    assert.equal((await b.wait("MUSIC_STATE")).status, "playing");
     const c = await connect(await login("2"));
+    assert.equal((await c.wait("MUSIC_STATE")).positionMs, 1200);
     assert.deepEqual((await c.wait("ROOM_STATE")).members, ["1","2"]);
     const d = await connect(await login("3","b"));
     assert.equal((await d.wait("ONLINE_COUNT")).count, 3);
+    c.send({ type: "MUSIC", action: "PAUSE" });
+    assert.equal((await b.wait("MUSIC_STATE")).status, "paused");
     b.send({ type: "JOIN_ROOM", roomId: "b" });
     await b.wait("ERROR");
     b.send({ type: "CHAT", message: "hello", username: "fake" });
     assert.equal((await c.wait("MESSAGE")).username, "user-1");
     d.send({ type: "CHAT", message: "other" });
     assert.equal((await d.wait("MESSAGE")).message, "other");
+    assert.equal(d.events.some(e => e.type === "MUSIC_STATE"), false);
     process.env.NODE_ENV = "development";
     const guest = await connect({ type: "GUEST" });
+    guest.send({ type: "MUSIC", action: "PLAY" });
+    await guest.wait("MUSIC_ERROR");
     guest.send({ type: "VOICE_JOIN" });
     await guest.wait("VOICE_ERROR");
     assert.equal(commands.length, 1);
