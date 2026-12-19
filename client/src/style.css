@@ -39,3 +39,23 @@ body {
 #music button:disabled { opacity: .5; }
 #music button:enabled:hover { cursor: pointer; filter: brightness(1.1); }
 #music-error:not(:empty) { margin-top: 10px; color: #ffcabf; }
+
+#catalog { width: min(390px, 88vw); }
+#song-query {
+    width: 100%; padding: 12px; color: white; background: #292a32;
+    border: 1px solid #49465f; border-radius: 10px; outline-color: #c6b6ff;
+}
+#song-status, #song-results small { display: block; color: #cecae6; font-size: 13px; }
+#song-results { padding: 0; max-height: 225px; overflow-y: auto; }
+#song-results li {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px; gap: 12px; border-bottom: 1px solid #383842;
+    overflow-wrap: anywhere;
+}
+#song-results span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+#song-results li > div { flex: 1; min-width: 0; }
+.song-play {
+    border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+    background: #c6b6ff; color: #231d36; font-weight: bold;
+}
+.song-play:disabled { opacity: .45; cursor: not-allowed; }

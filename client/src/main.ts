@@ -1,3 +1,4 @@
+import { initSongSearch } from "./ui/songSearch";
 import "./style.css";
 import { musicPanel } from "./ui/musicPanel";
 import { voicePanel } from "./ui/voicePanel";
@@ -211,3 +212,5 @@ setRoomControls(false);
 
 void initialize();
 void initializeDiscord();
+
+initSongSearch();

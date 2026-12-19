@@ -1,3 +1,5 @@
+import { catalog } from "./music/catalog.js";
+import { createMusicRoutes } from "./routes/musicRoutes.js";
 import express from "express";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -17,6 +19,9 @@ app.use(express.json());
 
 app.use("/api", appRoutes);
 app.use("/api/auth", authRoutes);
+
+console.log("Songs indexed", await catalog.scan());
+app.use("/api/music", createMusicRoutes(catalog));
 
 // Static frontend files
 

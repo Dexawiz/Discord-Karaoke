@@ -54,7 +54,7 @@ export class VoiceManager {
         }
     }
 
-    controlMusic(target: VoiceTarget, action: MusicAction): void {
+    async controlMusic(target: VoiceTarget, action: MusicAction, songId?: string): Promise<void> {
         const { guildId, channelId, instanceId, userId } = target;
         const session = this.sessions.get(guildId);
         const guild = this.client.guilds.cache.get(guildId);
@@ -68,7 +68,7 @@ export class VoiceManager {
         session.music ??= new MusicPlayer(session.connection, state => {
             if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
         });
-        session.music.command(action);
+        await session.music.command(action, songId);
     }
 
     // Get current voice status

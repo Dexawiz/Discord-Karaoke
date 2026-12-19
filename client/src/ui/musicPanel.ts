@@ -28,7 +28,7 @@ stop.onclick = () => send("STOP");
 function render(state: MusicState): void {
     if (!socket) return;
     title.textContent = state.title;
-    label.textContent = "Instrumental demo · " + state.status;
+    label.textContent = (state.artist ?? "Instrumental demo") + " · " + state.status;
     progress.max = state.durationMs;
     progress.value = state.positionMs;
     clock.textContent = time(state.positionMs) + " / " + time(state.durationMs);
@@ -40,10 +40,19 @@ function render(state: MusicState): void {
 }
 
 export const musicPanel = {
+    get connected() { return socket !== null; },
+    playSong(songId: string) {
+        if (!socket) return;
+        error.textContent = "";
+        sendCommand(socket, { type: "PLAY_SONG", songId });
+    },
     connect(connection: WebSocket | null) {
         if (socket === connection) return;
         socket = connection;
         panel.hidden = !connection;
+        document.querySelectorAll<HTMLButtonElement>(".song-play").forEach(button => {
+            button.disabled = !connection;
+        });
         error.textContent = "";
         render({type: "MUSIC_STATE", title: "Night Tram", durationMs: 32000, positionMs: 0, status: "idle"});
     },

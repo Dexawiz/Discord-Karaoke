@@ -15,7 +15,7 @@ export function bindMusicEvents(voice: VoiceManager, clients: Clients): void {
 export function createMusicHandler(voice?: VoiceManager) {
     let busy = false;
     let next = 0;
-    return async (client: ConnectedClient, action: MusicAction): Promise<void> => {
+    return async (client: ConnectedClient, action: MusicAction, songId?: string): Promise<void> => {
         const { socket, instanceId, userId } = client;
         const fail = (message: string) => sendMessage(socket, { type: "MUSIC_ERROR", message });
         if (!voice || !instanceId) return fail("Open the Activity in Discord");
@@ -26,9 +26,9 @@ export function createMusicHandler(voice?: VoiceManager) {
             const location = await getActivity(client);
             if (socket.readyState !== WebSocket.OPEN) return;
             if (!location?.guildId || !location.channelId) return fail("Activity unavailable");
-            voice.controlMusic({
+            await voice.controlMusic({
                 guildId: location.guildId, channelId: location.channelId, userId, instanceId
-            }, action);
+            }, action, songId);
         } catch (error) {
             console.warn("Music command failed:", error instanceof Error ? error.message : "unknown");
             fail("Playback unavailable. Check your voice channel and try again.");

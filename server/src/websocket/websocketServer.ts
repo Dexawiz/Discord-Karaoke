@@ -70,6 +70,9 @@ export function setupWebSocketServer(server: Server, voice?: VoiceManager): WebS
                     case "AUTH":
                     case "GUEST":
                         return socket.close(1008, "Already connected");
+                    case "PLAY_SONG":
+                        await handleMusic(client, "PLAY", data.songId);
+                        return;
                     case "MUSIC":
                         await handleMusic(client, data.action);
                         return;

@@ -37,6 +37,8 @@ export const RoomLeftSchema = z.object({
 const MusicStateSchema = z.object({
     type: z.literal("MUSIC_STATE"),
     title: z.string(),
+    artist: z.string().optional(),
+    songId: z.string().optional(),
     durationMs: z.number().positive(),
     positionMs: z.number().nonnegative(),
     status: z.enum(["idle", "buffering", "playing", "paused"]),
@@ -88,6 +90,7 @@ const MusicActionSchema = z.enum(["PLAY", "PAUSE", "RESUME", "STOP"]);
 export type MusicAction = z.infer<typeof MusicActionSchema>;
 
 export const ClientMessageSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("PLAY_SONG"), songId: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
     z.object({ type: z.literal("MUSIC"), action: MusicActionSchema }).strict(),
     z.object({
         type: z.literal("AUTH"),
