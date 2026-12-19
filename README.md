@@ -1,168 +1,146 @@
 # Discord Karaoke
 
-A multiplayer karaoke project for Discord Activities, built with TypeScript, Vite, Express and WebSockets.
+A Discord Activity for hosting karaoke nights in a voice channel. The goal is to control music from a shared interface, queue songs and follow the lyrics together.
 
-**Status · v2 in development** — The browser prototype supports independent rooms and live chat. Use it to test who receives each event before adding synchronized playback. Discord integration is in progress. Audio playback, synchronized lyrics and Discord sign-in are planned.
+**Development branch** · [rewrite/v2](https://github.com/Dexawiz/Discord-Karaoke/tree/rewrite/v2)  
+**Current milestone** · Discord authentication, rooms and real-time chat work. Voice playback, music search, the queue and synced lyrics are planned.
 
-## Run locally
+## Try it locally
 
-Use Node.js 24 and npm 11. The development environment uses Node.js 24.14.1 and npm 11.11.0. No Discord credentials, database or tunnel are required for browser testing.
+Use Node.js 24 and npm 11. Browser development works without Discord credentials, a database or a public tunnel.
 
-### 1. Install and build the shared protocol
+### First setup
 
-For a fresh checkout of the development branch, run the following in PowerShell.
+For a fresh checkout, run these commands in PowerShell.
 
 ```powershell
 git clone --branch rewrite/v2 https://github.com/Dexawiz/Discord-Karaoke.git
 Set-Location Discord-Karaoke
-npm install
+npm ci --include=dev --include=optional
 npm run build -w shared
 ```
 
-Already working on the rewrite? Skip the clone and run the npm commands from the repository root. The shared workspace exports compiled JavaScript and type declarations from its dist directory. Build it before starting either application.
+Already on the branch? Open the repository root in VS Code and run the two npm commands. The workspaces share one root lockfile. The shared package exports compiled files from `shared/dist`, so build it before starting the client or server.
 
-### 2. Start both processes
+### Daily development
 
-Open two terminals in the repository root. Keep both running.
+Keep two terminals open at the repository root.
 
-**Terminal 1 · Express and WebSocket server**
-
-```powershell
-npm run dev -w server
-```
-
-**Terminal 2 · Vite client**
-
-```powershell
-npm run dev -w client
-```
-
-Open [the client](http://localhost:5173). Check [the API through Vite](http://localhost:5173/api/health). The response should include `"status": "ok"`. Stop each process with Ctrl+C.
-
-When editing the shared protocol, run `npm run dev -w shared` in another terminal if the watch script is configured. Otherwise repeat the shared build after each change and restart the consumers.
-
-## Test rooms in three tabs
-
-1. Open the client in tabs A, B and C. With no other connections, each tab should show **Online: 3**.
-2. Enter `room-1` in A and B and `room-2` in C. Click **Join room** in each tab.
-3. Send a message from A. A and B should see it. C should receive no chat event.
-4. Move B to `room-2`. A should show one member and B and C should show two. B's previous chat should clear.
-5. Close C. B should show one member. Click **Leave room** in B. Sending a chat command without a room should produce an ERROR visible in the browser console.
-
-The online counter tracks open connections. Each tab gets a new UUID. Room membership is separate from the global connection count.
-
-## Architecture
-
-| Workspace | Responsibility |
-| --- | --- |
-| client | Vanilla TypeScript UI, HTTP requests, WebSocket events and DOM updates |
-| server | Node.js, Express routes, ws connections, command handling and room membership |
-| shared | Zod schemas and inferred TypeScript types for both sides of the WebSocket protocol |
-
-Vite serves the browser client on port 5173. It proxies HTTP requests under `/api` and WebSocket upgrades at `/ws` to the same Node.js server on port 3000.
-
-| Entry point | What to change here |
-| --- | --- |
-| client/src/main.ts | Application startup and button handlers |
-| client/src/api/ and client/src/ui/ | HTTP helpers and views for app status, rooms and chat |
-| client/src/websocket/ | Connection lifecycle, outgoing commands and validated server events |
-| server/src/index.ts and server/src/routes/ | Server startup and HTTP endpoints |
-| server/src/websocket/ | Connection IDs, input validation, routing and broadcasting |
-| server/src/rooms/Room.ts | Unique member IDs for one room |
-| server/src/rooms/RoomManager.ts | Room lookup, switching and cleanup |
-| shared/src/protocol.ts | Message schemas and types |
-
-A connection can belong to one room at a time. Joining another room updates both groups. The server deletes empty rooms. Rooms live in memory and disappear on restart. Chat has no persistent history.
-
-## API and WebSocket protocol
-
-| HTTP request | Response |
-| --- | --- |
-| GET /api/health | Service status and identifier |
-| GET /api/info | Application name, version and description |
-
-The client opens `/ws` on the page host using ws for HTTP and wss for HTTPS. WebSocket messages are JSON text. Both sides validate incoming data with Zod.
-
-| Direction | Type | Fields and behavior |
+| Terminal | Command | Purpose |
 | --- | --- | --- |
-| Client → Server | JOIN_ROOM | roomId, trimmed to 1–64 characters. Creates the room if needed |
-| Client → Server | LEAVE_ROOM | Leaves the current room |
-| Client → Server | CHAT | message, trimmed to 1–500 characters |
-| Server → Client | CONNECTED | clientId assigned to this connection |
-| Server → All | ONLINE_COUNT | count of open connections |
-| Server → Room | ROOM_STATE | roomId and members, an array of connection IDs |
-| Server → Room | MESSAGE | senderId assigned by the server and message text |
-| Server → Client | ROOM_LEFT | Confirms departure |
-| Server → Client | ERROR | message describing a rejected request |
+| 1 | `npm run dev:server` | Express and WebSocket on port 3000 |
+| 2 | `npm run dev:client` | Vite on port 5173 |
+| Optional | `npm run dev:shared` | Recompile protocol changes while editing shared types |
 
-Example commands, sent as separate WebSocket messages in order
+Open [localhost:5173](http://localhost:5173). Vite proxies `/api` and `/ws` to port 3000. [Check the server through Vite](http://localhost:5173/api/health) if the UI reports that the server is offline. Stop each process with Ctrl+C.
 
-```json
-{"type":"JOIN_ROOM","roomId":"room-1"}
-```
+If you installed the optional local `.vscode/tasks.json`, use **Terminal → Run Build Task → Karaoke: start** instead of the two terminals. It builds shared first, then starts the server and Vite together. Stop them with **Tasks: Terminate Task**. The repository ignores local VS Code settings.
 
-```json
-{"type":"CHAT","message":"Can you see this in room-1?"}
-```
+### Test rooms with three browser tabs
 
-## Discord development setup
+1. Open three tabs. Each tab gets a separate guest identity.
+2. Join room `blue` in two tabs and room `green` in the third.
+3. Send a message in `blue`. Only the two tabs in that room should receive it.
+4. Close one of those tabs. The remaining tab should show one room member.
 
-**Integration in progress.** These steps describe the next development milestone. The current browser prototype uses manual room IDs. The SDK handshake must be wired into the client before testing launch inside Discord.
+## Browser and Discord modes
 
-1. Enable **Developer Mode** in Discord under **User Settings → Advanced**.
-2. In the [Developer Portal](https://discord.com/developers/applications), select the development app. Enable **User Install** and **Guild Install** under Installation. Add `https://127.0.0.1` to OAuth2 redirects for the embedded authorization flow.
-3. For the SDK integration, install `npm install @discord/embedded-app-sdk -w client`. Use the new application's public ID in `client/.env.local` as `VITE_DISCORD_CLIENT_ID`. Initialize DiscordSDK and await ready() only when launched inside Discord. Keep the local browser path available. Never put a client secret or bot token in client code or VITE_ variables.
-4. With the local app running, install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) and start a temporary public tunnel.
+| Feature | Local Vite in a browser | Inside Discord |
+| --- | --- | --- |
+| Identity | Guest per connection | Discord account verified by the backend |
+| Room | Enter an ID manually | Automatically assigned by Activity instance |
+| Online counter | Guest connections | Unique connected Discord accounts across rooms |
+| Room counter | Members of the selected guest room | Unique accounts in the current Activity room |
+
+A production build opened directly in a browser prompts you to open Discord. Use the Vite development server for guest testing. Set `NODE_ENV=production` on any public deployment to disable guest WebSocket access.
+
+## Set up Discord
+
+Use a test server where you have permission to install apps. Open the [Discord Developer Portal](https://discord.com/developers/applications) and select your application.
+
+1. Under **Activities → Settings**, enable Activities and the Web platform.
+2. Under **OAuth2 → Redirects**, add `https://127.0.0.1`. The Embedded App SDK handles the redirect.
+3. Under **Installation**, enable Guild Install. Keep User Install enabled if you use it for the Activity. Select Discord Provided Link.
+4. Under **Default Install Settings → Guild Install**, choose `applications.commands` and `bot`. For future voice playback, grant View Channels, Connect and Speak. Check any channel-specific permission overrides.
+5. Save, copy the install link and choose **Add to Server**. Select your test server and authorize. The bot may appear offline. This branch uses its token for REST requests and does not start a Discord Gateway client.
+6. After deploying, set **Activities → URL Mappings → Root Mapping** to prefix `/` and the public hostname of your web service. For this project's Render deployment the target is `discord-karaoke.onrender.com`. Use your own hostname for a fork, without a scheme or trailing slash. The same service handles the frontend, API and WebSocket.
+7. Launch the Activity from a voice channel. Authorize the profile request and have a second participant join the same session. Both should see the same room and each other's chat messages.
+
+See [Discord's Activity guide](https://docs.discord.com/developers/activities/building-an-activity) and [app installation guide](https://docs.discord.com/developers/quick-start/getting-started).
+
+## Configuration
+
+| Variable | Where | Value |
+| --- | --- | --- |
+| `VITE_DISCORD_CLIENT_ID` | Client build | Public application ID |
+| `DISCORD_CLIENT_ID` | Server | Same application ID |
+| `DISCORD_CLIENT_SECRET` | Server | OAuth2 client secret |
+| `DISCORD_BOT_TOKEN` | Server | Bot token from the same application |
+| `NODE_ENV` | Server | `production` for a public deployment |
+| `PORT` | Server | Defaults to 3000. Render supplies its own port |
+
+Keep secrets out of Git, logs and client code. Anything prefixed with `VITE_` can be included in the browser bundle.
+
+For local Discord testing, put the public ID in `client/.env.local` and the three server credentials in `server/.env.local`. The default server script reads process variables. To load the file explicitly, replace the server terminal command with the following from the repository root.
 
 ```powershell
-cloudflared tunnel --url http://localhost:5173
+Set-Location server
+node --env-file=.env.local --watch --import tsx src/index.ts
 ```
 
-5. Copy the generated hostname without the scheme. If Vite blocks the host, stop only Vite and restart it in the same PowerShell terminal after setting the exact hostname. Replace the example below.
+The optional VS Code task loads this file when present. Restart Vite after changing its environment. A Discord Activity mapped to Render continues to use Render while you edit local files. To test local code inside Discord, use a separate development application with a reachable HTTPS tunnel to Vite and allow only that tunnel hostname in the Vite configuration. The existing Vite config includes a project-specific development hostname. Replace it for your own tunnel.
+
+## Build, test and deploy
+
+Run from the root.
 
 ```powershell
-$env:__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS = "example.trycloudflare.com"
-npm run dev -w client -- --strictPort
+npm run build
+node --test server/test/activity.test.mjs
 ```
 
-6. In **Activities → URL Mappings**, set prefix `/` and target to the same hostname without https://. Save, then enable **Activities → Settings → Enable Activities**. Update the mapping and Vite hostname whenever the tunnel address changes.
-7. Launch from the App Launcher in a test channel. Check the SDK ready event, HTTP status, WebSocket connection and a two-person chat in a manually selected room.
+The build compiles shared, server and client in order. The integration test starts a local HTTP/WebSocket server and mocks Discord API responses. It covers duplicate connections, ticket reuse, membership checks, room isolation, sender identity and guest access. Live Discord authorization and voice playback are outside the test.
 
-The tunnel makes the development app publicly reachable. Use test data only and stop the tunnel after testing. Room IDs do not authorize access. Keep the app in development until server-side identity and membership checks are implemented.
+For Render, create a **Web Service** with these settings.
 
-See [Discord's Activity tutorial](https://docs.discord.com/developers/activities/building-an-activity) and [Vite server options](https://vite.dev/config/server-options).
-
-## Build and troubleshoot
-
-Run builds from the repository root in dependency order.
-
-```powershell
-npm run build -w shared
-npm run build -w server
-npm run build -w client
-```
-
-These commands check the configured builds. Use the three-tab scenario above to verify runtime behavior. A deployed app also needs a server that serves the built client and routes HTTP and WebSocket traffic.
-
-| Symptom | First check |
+| Setting | Value |
 | --- | --- |
-| Missing shared export | Rebuild shared and restart the client and server |
-| HTTP fails through Vite | Check [Express directly](http://localhost:3000/api/health), then the /api proxy |
-| HTTP works but chat fails | Inspect /ws in DevTools → Network → WS. Look for CONNECTED and ROOM_STATE |
-| Client shows no messages | Join the same room in both tabs and check the console for ERROR |
-| Room disappears after restart | Reload the page and rejoin. Automatic reconnection is planned |
-| Discord shows a blank frame | Verify the tunnel URL, Vite host allowlist, SDK initialization and the new application ID |
+| Branch | `rewrite/v2` |
+| Root directory | Leave empty |
+| Node | `NODE_VERSION=24.14.1` or a compatible Node 24 release |
+| Build command | `npm ci --include=dev --include=optional && npm run build` |
+| Start command | `npm start` |
+| Health check | `/api/health` |
 
-## Next milestones
+Set the environment variables above before building. Run one instance while rooms and tickets live in memory. Express serves `client/dist` and the API over the same HTTP server as `/ws`. Restarting clears room state and outstanding tickets.
 
-- Verify Discord launch and authenticate participants on the server.
-- Bind rooms to verified Activity instances.
-- Add a test track and per-room play, pause and seek state.
-- Handle late joins, clock differences, playback drift and synchronized LRC lyrics.
-- Add reconnection and automated room isolation tests.
+## How a session works
 
-## Project history
+1. The client requests the Discord `identify` scope and sends the authorization code and Activity instance ID to `POST /api/auth/discord`.
+2. The server exchanges the code, retrieves the profile and issues a single-use ticket valid for 60 seconds. The client authenticates the SDK with the returned access token.
+3. The client sends the ticket in its first WebSocket message. The backend checks membership with Discord before joining the socket to the Activity room.
+4. Messages go only to connections in the same room. Each socket has a UUID, so closing one tab leaves other connections for that account intact.
 
-The rewrite lives on `rewrite/v2`. The original experiment is preserved on `legacy-prototype`.
+| Workspace | Main entry points |
+| --- | --- |
+| `client` | `src/main.ts`, Discord SDK helpers, HTTP requests, views and WebSocket handlers |
+| `server` | `src/index.ts`, Express routes, membership checks, room management and messaging |
+| `shared` | `src/protocol.ts` defines Zod schemas and inferred TypeScript types |
 
-Maintained by [Nazar Popovych](https://github.com/Dexawiz).
+| Interface | Purpose |
+| --- | --- |
+| `GET /api/health` | Check service availability |
+| `GET /api/info` | Read application metadata |
+| `POST /api/auth/discord` | Exchange a Discord code and request a ticket |
+| `/ws` | Authenticate, join rooms, exchange chat and receive presence updates |
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Cannot resolve `@karaoke/shared` | Run `npm run build -w shared` and restart both development processes. |
+| Vite reports a proxy error | Confirm the API responds at [localhost:3000/api/health](http://localhost:3000/api/health). |
+| Browser mode in a normal tab | Expected during Vite development. Launch inside Discord to test OAuth. |
+| Discord login fails | Check the response status of `POST /api/auth/discord`, the deployed branch and the four Discord variables. Never post token values. |
+| Login succeeds but the socket closes | Check server logs for Activity lookup failures and confirm the bot token belongs to the same application. |
+| Bot is installed but silent | Voice connection and playback are the next development milestone. |
