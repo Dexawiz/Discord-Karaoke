@@ -15,7 +15,7 @@ app.use(express.json());
 // HTTP API
 
 app.use("/api", appRoutes);
-app.use("/auth", authRoutes);
+app.use("/api/auth", authRoutes);
 
 // Static frontend files
 
