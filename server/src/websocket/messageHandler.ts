@@ -1,22 +1,19 @@
-import type WebSocket from "ws";
-import type { Identity } from "./tickets.js";
-
 import type { ClientMessage } from "@karaoke/shared";
 import type { RoomManager } from "../rooms/RoomManager.js";
 import type { Room } from "../rooms/Room.js";
-import { sendMessage } from "./messaging.js";
+import { sendMessage, type Clients } from "./messaging.js";
 
-export type Clients = Map<string, Identity & { socket: WebSocket }>;
+type RoomCommand = Extract<ClientMessage, { type: "CHAT" | "JOIN_ROOM" | "LEAVE_ROOM" }>;
 
-export function handleMessage(
-    socket: WebSocket,
+export function handleRoomCommand(
     clientId: string,
-    data: ClientMessage,
+    data: RoomCommand,
     roomManager: RoomManager,
     clients: Clients
 ): void {
     const sender = clients.get(clientId);
     if (!sender) return;
+    const { socket } = sender;
     if (sender.instanceId && data.type !== "CHAT") {
         sendMessage(socket, { type: "ERROR", message: "Activity room is fixed" });
         return;

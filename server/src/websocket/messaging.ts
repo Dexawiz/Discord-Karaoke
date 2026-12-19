@@ -1,6 +1,9 @@
-import type { Clients } from "./messageHandler.js";
+import type { Identity } from "./tickets.js";
 import WebSocket from "ws";
 import type { ServerMessage } from "@karaoke/shared";
+
+export type ConnectedClient = Identity & { socket: WebSocket };
+export type Clients = Map<string, ConnectedClient>;
 
 export function sendMessage(
     socket: WebSocket,
