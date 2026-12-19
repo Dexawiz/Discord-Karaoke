@@ -5,14 +5,28 @@ import { ClientMessageSchema } from "@karaoke/shared";
 import { RoomManager } from "../rooms/RoomManager.js";
 import { sendMessage, broadcastOnlineCount } from "./messaging.js";
 import { handleMessage, broadcastRoomState, type Clients } from "./messageHandler.js";
-import { consumeTicket, isParticipant, type Identity } from "./tickets.js";
+import { consumeTicket, getActivity, type Identity } from "./tickets.js";
 
-export function setupWebSocketServer(server: Server): WebSocketServer {
+import type { VoiceManager } from "../bot/VoiceManager.js";
+
+export function setupWebSocketServer(server: Server, voice?: VoiceManager): WebSocketServer {
     const roomManager = new RoomManager();
     const clients: Clients = new Map();
     const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024 });
 
+    if (voice) {
+        voice.onChange = (instanceId, status) => {
+            for (const client of clients.values()) {
+                if (client.instanceId === instanceId) {
+                    sendMessage(client.socket, { type: "VOICE_STATE", status });
+                }
+            }
+        };
+    }
+
     wss.on("connection", (socket) => {
+        let voiceBusy = false;
+        let nextVoiceRequest = 0;
         const clientId = randomUUID();
         let checking = false;
         const timer = setTimeout(() => socket.close(1008, "Login timeout"), 12000);
@@ -26,6 +40,7 @@ export function setupWebSocketServer(server: Server): WebSocketServer {
             if (identity.instanceId) {
                 const room = roomManager.joinRoom(clientId, "discord:" + identity.instanceId);
                 broadcastRoomState(room, clients);
+                sendMessage(socket, { type: "VOICE_STATE", status: voice?.status(identity.instanceId) ?? "idle" });
             }
             broadcastOnlineCount(clients);
         }
@@ -44,6 +59,29 @@ export function setupWebSocketServer(server: Server): WebSocketServer {
                         socket.close(1008, "Already connected");
                         return;
                     }
+                    if (data.type === "VOICE_JOIN" || data.type === "VOICE_LEAVE") {
+                        const identity = clients.get(clientId);
+                        const fail = (message: string) => sendMessage(socket, { type: "VOICE_ERROR", message });
+                        if (!identity?.instanceId || !voice) return fail("Voice requires Discord and a running bot");
+                        if (voiceBusy || Date.now() < nextVoiceRequest) return fail("Please wait a moment");
+                        voiceBusy = true;
+                        nextVoiceRequest = Date.now() + 1500;
+                        try {
+                            const location = await getActivity(identity);
+                            if (socket.readyState !== WebSocket.OPEN || !clients.has(clientId)) return;
+                            if (!location?.guildId || !location.channelId) return fail("Open the Activity in a server voice channel");
+                            await voice.command({
+                                userId: identity.userId, instanceId: identity.instanceId,
+                                guildId: location.guildId, channelId: location.channelId
+                            }, data.type);
+                            sendMessage(socket, { type: "VOICE_STATE", status: voice.status(identity.instanceId) });
+                        } catch (error) {
+                            fail(error instanceof Error ? error.message : "Voice request failed");
+                        } finally {
+                            voiceBusy = false;
+                        }
+                        return;
+                    }
                     handleMessage(socket, clientId, data, roomManager, clients);
                     return;
                 }
@@ -56,7 +94,7 @@ export function setupWebSocketServer(server: Server): WebSocketServer {
                     return;
                 }
                 const identity = data.type === "AUTH" ? consumeTicket(data.ticket) : undefined;
-                if (!identity || !await isParticipant(identity)) {
+                if (!identity || !await getActivity(identity)) {
                     socket.close(1008, "Access denied");
                     return;
                 }
@@ -68,9 +106,11 @@ export function setupWebSocketServer(server: Server): WebSocketServer {
 
         socket.on("close", () => {
             clearTimeout(timer);
+            const instance = clients.get(clientId)?.instanceId;
             if (!clients.delete(clientId)) return;
             const room = roomManager.leaveRoom(clientId);
             if (room) broadcastRoomState(room, clients);
+            if (instance && room?.isEmpty) voice?.release(instance);
             broadcastOnlineCount(clients);
         });
     });

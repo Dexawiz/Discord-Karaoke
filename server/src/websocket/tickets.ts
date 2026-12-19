@@ -24,11 +24,14 @@ export function consumeTicket(ticket: string): Identity | undefined {
 }
 
 // Check after SDK authentication, immediately before admitting the socket.
-export async function isParticipant(identity: Identity): Promise<boolean> {
+export async function getActivity(identity: Identity): Promise<{
+    guildId?: string;
+    channelId?: string;
+} | null> {
     const app = process.env.DISCORD_CLIENT_ID;
     const token = process.env.DISCORD_BOT_TOKEN;
     const instance = identity.instanceId;
-    if (!app || !token || !instance) return false;
+    if (!app || !token || !instance) return null;
 
     const response = await fetch(
         `https://discord.com/api/v10/applications/${app}/activity-instances/${encodeURIComponent(instance)}`,
@@ -36,9 +39,10 @@ export async function isParticipant(identity: Identity): Promise<boolean> {
     );
     if (!response.ok) {
         console.warn("Activity lookup failed", response.status);
-        return false;
+        return null;
     }
     const data = await response.json();
-    return data?.application_id === app && data.instance_id === instance &&
-        Array.isArray(data.users) && data.users.includes(identity.userId);
+    if (data?.application_id !== app || data.instance_id !== instance ||
+        !Array.isArray(data.users) || !data.users.includes(identity.userId)) return null;
+    return { guildId: data.location?.guild_id, channelId: data.location?.channel_id };
 }

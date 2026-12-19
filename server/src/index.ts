@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { appRoutes } from "./routes/appRoutes.js";
 import { setupWebSocketServer } from "./websocket/websocketServer.js";
 import { authRoutes } from "./routes/authRoutes.js";
+import { MusicBot } from "./bot/MusicBot.js";
 
 const app = express();
 
@@ -29,8 +30,27 @@ app.use(express.static(clientDistPath));
 
 const server = createServer(app);
 
-setupWebSocketServer(server);
+const bot = new MusicBot();
+
+setupWebSocketServer(server, bot.voice);
 
 server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+// Discord Bot
+
+const token = process.env.DISCORD_BOT_TOKEN?.trim();
+
+if (token) {
+    void bot.start(token).catch((error: unknown) => {
+        console.error(
+            "Bot login failed:",
+            error instanceof Error
+                ? error.message
+                : "Unknown error"
+        );
+    });
+} else {
+    console.warn("Bot disabled: missing DISCORD_BOT_TOKEN");
+}

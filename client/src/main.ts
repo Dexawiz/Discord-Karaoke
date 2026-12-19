@@ -1,4 +1,5 @@
 import "./style.css";
+import { voicePanel } from "./ui/voicePanel";
 
 import {
     checkServer,
@@ -110,10 +111,13 @@ function startSocket(ticket?: string): void {
             if (ticket) renderDiscordStatus("Discord authenticated");
             else setRoomControls(true);
         }
+        if (ticket && data.type === "VOICE_STATE") voicePanel.update(connection, data.status);
+        if (data.type === "VOICE_ERROR") voicePanel.error(data.message);
         if (data.type === "ROOM_STATE") setChat(true);
         if (data.type === "ROOM_LEFT") setChat(false);
         handleServerMessage(data);
     }, () => {
+        voicePanel.hide();
         socket = undefined;
         setChat(false);
         setRoomControls(false);

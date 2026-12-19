@@ -40,9 +40,18 @@ export const ServerMessageSchema = z.discriminatedUnion("type", [
     ConnectedSchema,
     ErrorMessageSchema,
     RoomStateSchema,
-    RoomLeftSchema
-]);
+    RoomLeftSchema,
 
+    z.object({
+        type: z.literal("VOICE_STATE"),
+        status: z.enum(["idle", "connecting", "ready"])
+    }),
+
+    z.object({
+        type: z.literal("VOICE_ERROR"),
+        message: z.string()
+    })
+]);
 
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
 
@@ -64,8 +73,23 @@ export const LeaveRoomSchema = z.object({
 });
 
 export const ClientMessageSchema = z.discriminatedUnion("type", [
-    z.object({ type: z.literal("AUTH"), ticket: z.string().uuid() }),
-    z.object({ type: z.literal("GUEST") }),
+    z.object({
+        type: z.literal("AUTH"),
+        ticket: z.string().uuid()
+    }),
+
+    z.object({
+        type: z.literal("GUEST")
+    }),
+
+    z.object({
+        type: z.literal("VOICE_JOIN")
+    }).strict(),
+
+    z.object({
+        type: z.literal("VOICE_LEAVE")
+    }).strict(),
+
     ChatCommandSchema,
     JoinRoomSchema,
     LeaveRoomSchema

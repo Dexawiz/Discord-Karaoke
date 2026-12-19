@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "node --env-file-if-exists=.env.local --watch --import tsx src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@discordjs/voice": "^0.19.2",
     "@karaoke/shared": "^2.0.0",
+    "discord.js": "^14.28.1",
     "express": "^5.3.0",
     "ws": "^8.23.2"
   },

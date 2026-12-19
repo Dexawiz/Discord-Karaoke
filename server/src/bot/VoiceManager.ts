@@ -1,0 +1,270 @@
+import {
+    ChannelType,
+    PermissionFlagsBits,
+    type Client
+} from "discord.js";
+
+import {
+    entersState,
+    joinVoiceChannel,
+    VoiceConnectionStatus,
+    type VoiceConnection
+} from "@discordjs/voice";
+
+// Types
+
+export type VoiceStatus = "idle" | "connecting" | "ready";
+
+export interface VoiceTarget {
+    guildId: string;
+    channelId: string;
+    instanceId: string;
+    userId: string;
+}
+
+interface Session {
+    target: VoiceTarget;
+    connection: VoiceConnection;
+    status: VoiceStatus;
+}
+
+// Voice Manager
+
+export class VoiceManager {
+    private readonly sessions = new Map<string, Session>();
+
+    onChange: (
+        instanceId: string,
+        status: VoiceStatus
+    ) => void = () => {};
+
+    constructor(
+        private readonly client: Client,
+        private readonly join = joinVoiceChannel
+    ) {}
+
+    // Get current voice status
+
+    status(instanceId: string): VoiceStatus {
+        for (const session of this.sessions.values()) {
+            if (session.target.instanceId === instanceId) {
+                return session.status;
+            }
+        }
+
+        return "idle";
+    }
+
+    // Release voice connection when Activity closes
+
+    release(instanceId: string): void {
+        for (const session of this.sessions.values()) {
+            if (session.target.instanceId === instanceId) {
+                this.close(session);
+            }
+        }
+    }
+
+    // Close voice connection
+
+    private close(session: Session): void {
+        const { guildId, instanceId } = session.target;
+
+        if (this.sessions.get(guildId) !== session) {
+            return;
+        }
+
+        this.sessions.delete(guildId);
+
+        if (
+            session.connection.state.status !==
+            VoiceConnectionStatus.Destroyed
+        ) {
+            session.connection.destroy();
+        }
+
+        this.onChange(instanceId, "idle");
+    }
+
+    // Handle voice commands
+
+    async command(
+            target: VoiceTarget,
+            action: "VOICE_JOIN" | "VOICE_LEAVE"
+        ): Promise<void> {
+        if (!this.client.isReady()) {
+            throw new Error("Bot is offline");
+        }
+
+        const {
+            guildId,
+            channelId,
+            instanceId,
+            userId
+        } = target;
+
+        // Validate guild
+
+        const guild = this.client.guilds.cache.get(guildId);
+
+        if (!guild) {
+            throw new Error(
+                "Install the bot on this Discord server"
+            );
+        }
+
+        // Validate user voice channel
+
+        if (
+            guild.voiceStates.cache.get(userId)?.channelId
+            !== channelId
+        ) {
+            throw new Error(
+                "Join the Activity voice channel first"
+            );
+        }
+
+        // Check existing session
+
+        const active = this.sessions.get(guildId);
+
+        if (
+            active &&
+            (
+                active.target.instanceId !== instanceId ||
+                active.target.channelId !== channelId
+            )
+        ) {
+            throw new Error(
+                "Bot is busy in another Activity"
+            );
+        }
+
+        // Leave voice channel
+
+        if (action === "VOICE_LEAVE") {
+            if (active) {
+                this.close(active);
+            }
+
+            return;
+        }
+
+        // Already connected or connecting
+
+        if (active) {
+            return;
+        }
+
+        // Validate voice channel
+
+        const channel = guild.channels.cache.get(channelId);
+        const me = guild.members.me;
+
+        if (
+            channel?.type !== ChannelType.GuildVoice ||
+            !me
+        ) {
+            throw new Error(
+                "Use a regular server voice channel"
+            );
+        }
+
+        if (
+            me.voice.channelId &&
+            me.voice.channelId !== channelId
+        ) {
+            throw new Error(
+                "Bot is already in another voice channel"
+            );
+        }
+
+        // Validate permissions
+
+        const flags = PermissionFlagsBits;
+
+        if (!channel.permissionsFor(me).has([
+            flags.ViewChannel,
+            flags.Connect,
+            flags.Speak
+        ])) {
+            throw new Error(
+                "Bot needs View Channel, Connect and Speak"
+            );
+        }
+
+        if (channel.full && !me.voice.channelId) {
+            throw new Error("Voice channel is full");
+        }
+
+        // Create voice connection
+
+        const connection = this.join({
+            guildId,
+            channelId,
+            adapterCreator: guild.voiceAdapterCreator,
+            selfDeaf: true,
+            selfMute: false,
+            group: this.client.user.id
+        });
+
+        // Create session
+
+        const session: Session = {
+            target,
+            connection,
+            status: "connecting"
+        };
+
+        this.sessions.set(guildId, session);
+
+        // Connection error handling
+
+        connection.on("error", () => {
+            this.close(session);
+        });
+
+        // Connection state handling
+
+        connection.on("stateChange", (_, next) => {
+            if (
+                next.status === VoiceConnectionStatus.Disconnected ||
+                next.status === VoiceConnectionStatus.Destroyed ||
+                connection.joinConfig.channelId !== channelId
+            ) {
+                this.close(session);
+            }
+        });
+
+        this.onChange(instanceId, "connecting");
+
+        // Wait for connection
+
+        try {
+            await entersState(
+                connection,
+                VoiceConnectionStatus.Ready,
+                15000
+            );
+
+            if (this.sessions.get(guildId) !== session) {
+                return;
+            }
+
+            session.status = "ready";
+
+            this.onChange(instanceId, "ready");
+
+        } catch {
+            if (this.sessions.get(guildId) !== session) {
+                return;
+            }
+
+            this.close(session);
+
+            throw new Error(
+                "Voice connection timed out. Check permissions and UDP."
+            );
+        }
+    }
+}

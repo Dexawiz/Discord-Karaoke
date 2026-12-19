@@ -23,12 +23,18 @@ test("Activity identity, room isolation and local guests", { timeout: 8000 }, as
         }
         assert.equal(opts.headers.Authorization, "Bot mock");
         const instance_id = url.split("/").pop();
-        return Response.json({ instance_id, application_id: "100", users: instance_id === "a" ? ["1","2"] : ["3"] });
+        return Response.json({ instance_id, application_id: "100", location: {guild_id:"1000",channel_id:"2000"}, users: instance_id === "a" ? ["1","2"] : ["3"] });
     });
     const app = express();
     app.use(express.json(), authRoutes);
     const server = createServer(app);
-    const wss = setupWebSocketServer(server);
+    const releases = [];
+    const commands = [];
+    const wss = setupWebSocketServer(server, {
+        release: id => releases.push(id),
+        status: () => commands.length ? "ready" : "idle",
+        command: async (target, action) => commands.push({target, action})
+    });
     t.after(() => {
         for (const ws of wss.clients) ws.terminate();
         wss.close();
@@ -78,6 +84,12 @@ test("Activity identity, room isolation and local guests", { timeout: 8000 }, as
     a.ws.close();
     await once(a.ws, "close");
     assert.equal((await b.wait("ONLINE_COUNT")).count, 1);
+    assert.deepEqual(releases, []);
+    b.send({ type: "VOICE_JOIN" });
+    await b.wait("VOICE_STATE", e => e.status === "ready");
+    assert.deepEqual(commands, [{action:"VOICE_JOIN", target:{
+        userId:"1", instanceId:"a", guildId:"1000", channelId:"2000"
+    }}]);
     const c = await connect(await login("2"));
     assert.deepEqual((await c.wait("ROOM_STATE")).members, ["1","2"]);
     const d = await connect(await login("3","b"));
@@ -90,6 +102,12 @@ test("Activity identity, room isolation and local guests", { timeout: 8000 }, as
     assert.equal((await d.wait("MESSAGE")).message, "other");
     process.env.NODE_ENV = "development";
     const guest = await connect({ type: "GUEST" });
+    guest.send({ type: "VOICE_JOIN" });
+    await guest.wait("VOICE_ERROR");
+    assert.equal(commands.length, 1);
+    d.ws.close();
+    await guest.wait("ONLINE_COUNT", () => releases.includes("b"));
+    assert.deepEqual(releases, ["b"]);
     guest.send({ type: "JOIN_ROOM", roomId: "discord:a" });
     assert.deepEqual((await guest.wait("ROOM_STATE")).members.length, 1);
 });
