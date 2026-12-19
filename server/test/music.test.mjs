@@ -91,3 +91,47 @@ test("MP3 selection, replay and stop during file open", {timeout: 10000}, async 
     assert.equal(stream.destroyed, true);
     assert.equal(player.snapshot().status, "idle");
 });
+
+test("queue keeps duplicates distinct, skips and preserves entries on stop", async t => {
+    const provider = new LocalMusicProvider();
+    await provider.scan();
+    const [song] = await provider.search("Night Tram");
+    const {player} = harness(t, provider);
+    const add = {type:"QUEUE_ADD", songId:song.id};
+    assert.ok(!ClientMessageSchema.safeParse({...add, addedBy:"spoof"}).success);
+    await player.updateQueue(add, "Alice");
+    assert.equal(player.snapshot().songId, song.id);
+    await player.updateQueue(add, "Bob");
+    await player.updateQueue(add, "Eve");
+    const [first, second] = player.snapshot().queue;
+    assert.notEqual(first.entryId, second.entryId);
+    await player.updateQueue({type:"QUEUE_REMOVE", entryId:second.entryId}, "Eve");
+    assert.equal(player.snapshot().queue[0].addedBy, "Bob");
+    player.command("STOP");
+    assert.equal(player.snapshot().status, "idle");
+    assert.equal(player.snapshot().queue.length, 1);
+    await player.command("PLAY");
+    await player.updateQueue(add, "Bob");
+    await player.updateQueue({type:"QUEUE_SKIP"}, "Alice");
+    assert.equal(player.snapshot().queue.length, 0);
+});
+
+test("natural end starts the next queued song", {timeout: 6000}, async t => {
+    const dir = await mkdtemp(join(tmpdir(), "queue-"));
+    t.after(() => rm(dir, {recursive:true, force:true}));
+    let ffmpeg = "ffmpeg";
+    try { ffmpeg = createRequire(import.meta.url)("ffmpeg-static") || ffmpeg; }
+    catch { /* use PATH */ }
+    for (const name of ["First","Second"]) {
+        execFileSync(ffmpeg, ["-loglevel","error","-f","lavfi","-i","sine=duration=0.5", join(dir,name+".wav")]);
+    }
+    const provider = new LocalMusicProvider(dir);
+    await provider.scan();
+    const {player} = harness(t, provider);
+    for (const song of await provider.search("")) {
+        await player.updateQueue({type:"QUEUE_ADD",songId:song.id}, "Bob");
+    }
+    assert.equal(player.snapshot().queue.length, 1);
+    while (player.snapshot().title !== "Second" || player.snapshot().status !== "playing") await sleep(20);
+    assert.equal(player.snapshot().queue.length, 0);
+});

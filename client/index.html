@@ -45,12 +45,16 @@
                     <div class="controls">
                         <button type="button" id="music-toggle">Play</button>
                         <button type="button" id="music-stop" disabled>Stop</button>
+                        <button type="button" id="skip" disabled>Skip</button>
                     </div>
                     <div id="music-error" role="alert"></div>
+                    <h3 id="queue-title">Up next</h3>
+                    <ol id="queue"></ol>
                 </section>
             </div>
             <section id="catalog">
                 <h2>Music library</h2>
+                <small id="voice-hint">Open the Activity in Discord and connect the bot to voice to play or queue songs.</small>
                 <input id="song-query" type="search" maxlength="100"
                        aria-label="Search music" placeholder="Song, artist or album" />
                 <p id="song-status" role="status"></p>

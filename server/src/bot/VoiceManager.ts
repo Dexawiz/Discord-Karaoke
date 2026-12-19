@@ -1,5 +1,5 @@
 import { MusicPlayer } from "../music/MusicPlayer.js";
-import type { MusicAction, MusicState } from "@karaoke/shared";
+import type { MusicAction, MusicState, QueueCommand } from "@karaoke/shared";
 import {
     ChannelType,
     PermissionFlagsBits,
@@ -54,7 +54,7 @@ export class VoiceManager {
         }
     }
 
-    async controlMusic(target: VoiceTarget, action: MusicAction, songId?: string): Promise<void> {
+    async controlMusic(target: VoiceTarget, action: MusicAction | QueueCommand, songId?: string, username = "Guest"): Promise<void> {
         const { guildId, channelId, instanceId, userId } = target;
         const session = this.sessions.get(guildId);
         const guild = this.client.guilds.cache.get(guildId);
@@ -68,6 +68,7 @@ export class VoiceManager {
         session.music ??= new MusicPlayer(session.connection, state => {
             if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
         });
+        if (typeof action === "object") return session.music.updateQueue(action, username);
         await session.music.command(action, songId);
     }
 

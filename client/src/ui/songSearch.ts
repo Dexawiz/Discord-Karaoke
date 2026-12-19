@@ -21,7 +21,14 @@ function songRow(song: Song): HTMLLIElement {
     play.setAttribute("aria-label", "Play " + song.title);
     play.disabled = !musicPanel.connected;
     play.onclick = () => musicPanel.playSong(song.id);
-    row.append(info, duration, play);
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "song-play";
+    add.textContent = "+ Queue";
+    add.setAttribute("aria-label", "Queue " + song.title);
+    add.disabled = !musicPanel.connected;
+    add.onclick = () => musicPanel.enqueue(song.id);
+    row.append(info, duration, play, add);
     return row;
 }
 

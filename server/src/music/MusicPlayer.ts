@@ -1,7 +1,8 @@
 import { catalog } from "./catalog.js";
 import type { MusicProvider } from "./MusicProvider.js";
 import { createSongResource } from "./AudioResourceFactory.js";
-import type { Song } from "@karaoke/shared";
+import { MusicQueue } from "./MusicQueue.js";
+import type { Song, QueueCommand } from "@karaoke/shared";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import {
@@ -22,6 +23,10 @@ export class MusicPlayer {
     private timer?: NodeJS.Timeout;
     private generation = 0;
     private selected?: Song;
+    private readonly queue = new MusicQueue();
+    private stopped = false;
+    private opening = false;
+    private destroyed = false;
 
     constructor(connection: VoiceConnection, private readonly publish: (state: MusicState) => void,
         private readonly provider: MusicProvider = catalog) {
@@ -35,6 +40,9 @@ export class MusicPlayer {
                 this.timer = setInterval(() => publish(this.snapshot()), 1000);
             }
             publish(this.snapshot());
+            if (next.status === AudioPlayerStatus.Idle && !this.stopped && !this.opening) {
+                void this.advance();
+            }
         });
         this.player.on("error", error => {
             console.error("Playback failed:", error.message);
@@ -50,15 +58,66 @@ export class MusicPlayer {
             title: this.selected?.title ?? "Night Tram",
             artist: this.selected?.artist,
             songId: this.selected?.id,
+            queue: this.queue.snapshot(),
             durationMs: this.selected?.durationMs ?? 32000,
             positionMs: "resource" in state ? Math.min(this.selected?.durationMs ?? 32000, state.resource.playbackDuration) : 0,
-            status: state.status === AudioPlayerStatus.AutoPaused ? "paused" : state.status
+            status: this.opening ? "buffering" : state.status === AudioPlayerStatus.AutoPaused ? "paused" : state.status
         };
     }
 
+    async updateQueue(command: QueueCommand, username: string): Promise<void> {
+        if (this.destroyed) return;
+        switch (command.type) {
+            case "QUEUE_ADD": {
+                const song = await this.provider.getSong(command.songId);
+                if (this.destroyed) return;
+                if (!song) throw new Error("Song not found");
+                this.queue.add(song, username);
+                if (!this.opening && !this.stopped && this.player.state.status === AudioPlayerStatus.Idle) {
+                    return this.advance();
+                }
+                break;
+            }
+            case "QUEUE_REMOVE":
+                this.queue.remove(command.entryId);
+                break;
+            case "QUEUE_SKIP":
+                return this.advance();
+        }
+        this.publish(this.snapshot());
+    }
+
+    private async advance(): Promise<void> {
+        while (!this.destroyed && this.queue.size) {
+            const item = this.queue.next()!;
+            const attempt = this.generation + 1;
+            try {
+                await this.playSong(item.songId);
+                return;
+            } catch {
+                if (this.generation !== attempt) return;
+                this.publish({ ...this.snapshot(), error: "Skipped unavailable track: " + item.title });
+            }
+        }
+    }
+
     private async playSong(id: string): Promise<void> {
-        // A later selection, stop or disconnect invalidates in-flight file opens.
         const request = ++this.generation;
+        this.opening = true;
+        this.stopped = false;
+        this.publish(this.snapshot());
+        try {
+            await this.openSong(id, request);
+        } finally {
+            if (this.generation === request) {
+                this.opening = false;
+                this.publish(this.snapshot());
+            }
+        }
+    }
+
+    private async openSong(id: string, request: number): Promise<void> {
+        // A later selection, stop or disconnect invalidates in-flight file opens.
         const song = await this.provider.getSong(id);
         if (request !== this.generation) return;
         if (!song) throw new Error("Song not found");
@@ -73,6 +132,7 @@ export class MusicPlayer {
         const previous = this.selected;
         this.selected = song;
         try {
+            this.opening = false;
             this.player.play(resource);
         } catch (error) {
             this.selected = previous;
@@ -87,6 +147,9 @@ export class MusicPlayer {
             case "PLAY": {
                 if (songId) return this.playSong(songId);
                 if (status !== AudioPlayerStatus.Idle) break;
+                if (this.opening) return;
+                if (this.queue.size) return this.advance();
+                this.stopped = false;
                 if (this.selected) return this.playSong(this.selected.id);
                 this.generation++;
                 audio ??= readFileSync(demo);
@@ -101,14 +164,19 @@ export class MusicPlayer {
                 if (status === AudioPlayerStatus.Paused && this.player.unpause()) return;
                 break;
             case "STOP":
+                this.stopped = true;
+                this.opening = false;
                 this.generation++;
                 if (status !== AudioPlayerStatus.Idle) this.player.stop(true);
+                else this.publish(this.snapshot());
                 return;
         }
         throw new Error("Playback state changed. Try again.");
     }
 
     destroy(): void {
+        this.destroyed = true;
+        this.stopped = true;
         this.generation++;
         this.player.stop(true);
         clearInterval(this.timer);

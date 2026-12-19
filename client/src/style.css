@@ -59,3 +59,13 @@ body {
     background: #c6b6ff; color: #231d36; font-weight: bold;
 }
 .song-play:disabled { opacity: .45; cursor: not-allowed; }
+#queue { padding: 0; margin: 0; max-height: 220px; overflow: auto; }
+#queue li {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 0; border-top: 1px solid #49465f;
+    overflow-wrap: anywhere;
+}
+#queue button, #song-results button { padding: 8px; flex-shrink: 0; }
+#voice-hint { color: #cecae6; }
+#song-results li, #music .controls { flex-wrap: wrap; gap: 6px; }
+#song-results li > div { min-width: 90px; }

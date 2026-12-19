@@ -1,4 +1,4 @@
-import type { MusicAction, MusicState } from "@karaoke/shared";
+import type { MusicAction, MusicState, QueueEntry, QueueCommand } from "@karaoke/shared";
 import { sendCommand } from "../websocket/websocket";
 
 const panel = document.querySelector<HTMLElement>("#music")!;
@@ -27,6 +27,7 @@ stop.onclick = () => send("STOP");
 
 function render(state: MusicState): void {
     if (!socket) return;
+    renderQueue(state.queue ?? []);
     title.textContent = state.title;
     label.textContent = (state.artist ?? "Instrumental demo") + " · " + state.status;
     progress.max = state.durationMs;
@@ -40,6 +41,7 @@ function render(state: MusicState): void {
 }
 
 export const musicPanel = {
+    enqueue(songId: string) { queueCommand({ type: "QUEUE_ADD", songId }); },
     get connected() { return socket !== null; },
     playSong(songId: string) {
         if (!socket) return;
@@ -50,6 +52,7 @@ export const musicPanel = {
         if (socket === connection) return;
         socket = connection;
         panel.hidden = !connection;
+        document.querySelector<HTMLElement>("#voice-hint")!.hidden = !!connection;
         document.querySelectorAll<HTMLButtonElement>(".song-play").forEach(button => {
             button.disabled = !connection;
         });
@@ -59,3 +62,39 @@ export const musicPanel = {
     render,
     error(message: string) { error.textContent = message; }
 };
+
+const skip = document.querySelector<HTMLButtonElement>("#skip")!;
+const list = document.querySelector<HTMLOListElement>("#queue")!;
+const heading = document.querySelector<HTMLElement>("#queue-title")!;
+let lastIds = "";
+
+function queueCommand(command: QueueCommand): void {
+    error.textContent = "";
+    if (socket) sendCommand(socket, command);
+}
+
+skip.onclick = () => queueCommand({ type: "QUEUE_SKIP" });
+
+function renderQueue(items: QueueEntry[]): void {
+    skip.disabled = items.length === 0;
+    heading.textContent = "Up next · " + items.length + "/20";
+    // Preserve keyboard focus when only playback time changes.
+    const ids = items.map(item => item.entryId).join(",");
+    if (ids === lastIds) return;
+    lastIds = ids;
+    list.replaceChildren(...items.map((item, index) => {
+        const row = document.createElement("li");
+        const info = document.createElement("div");
+        const by = document.createElement("small");
+        const remove = document.createElement("button");
+        info.textContent = (index + 1) + ". " + item.title;
+        by.textContent = item.artist + " · Added by " + item.addedBy;
+        info.append(by);
+        remove.type = "button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + item.title);
+        remove.onclick = () => queueCommand({ type: "QUEUE_REMOVE", entryId: item.entryId });
+        row.append(info, remove);
+        return row;
+    }));
+}
