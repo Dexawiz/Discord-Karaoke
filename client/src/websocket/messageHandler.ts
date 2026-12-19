@@ -30,7 +30,7 @@ export function handleServerMessage(
 
         case "MESSAGE": {
             renderChatMessage(
-                data.senderId,
+                data.username,
                 data.message
             );
 

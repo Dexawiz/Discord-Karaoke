@@ -9,7 +9,8 @@ export const OnlineCountSchema = z.object({
 
 export const ChatMessageSchema = z.object({
     type: z.literal("MESSAGE"),
-    senderId: z.string().uuid(),
+    senderId: z.string(),
+    username: z.string(),
     message: z.string()
 });
 
@@ -26,7 +27,7 @@ export const ErrorMessageSchema = z.object({
 export const RoomStateSchema = z.object({
     type: z.literal("ROOM_STATE"),
     roomId: z.string(),
-    members: z.array(z.string().uuid())
+    members: z.array(z.string())
 });
 
 export const RoomLeftSchema = z.object({
@@ -63,6 +64,8 @@ export const LeaveRoomSchema = z.object({
 });
 
 export const ClientMessageSchema = z.discriminatedUnion("type", [
+    z.object({ type: z.literal("AUTH"), ticket: z.string().uuid() }),
+    z.object({ type: z.literal("GUEST") }),
     ChatCommandSchema,
     JoinRoomSchema,
     LeaveRoomSchema

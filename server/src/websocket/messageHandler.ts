@@ -1,23 +1,33 @@
 import type WebSocket from "ws";
+import type { Identity } from "./tickets.js";
+
 import type { ClientMessage } from "@karaoke/shared";
 import type { RoomManager } from "../rooms/RoomManager.js";
 import type { Room } from "../rooms/Room.js";
 import { sendMessage } from "./messaging.js";
+
+export type Clients = Map<string, Identity & { socket: WebSocket }>;
 
 export function handleMessage(
     socket: WebSocket,
     clientId: string,
     data: ClientMessage,
     roomManager: RoomManager,
-    clients: Map<string, WebSocket>
+    clients: Clients
 ): void {
+    const sender = clients.get(clientId);
+    if (!sender) return;
+    if (sender.instanceId && data.type !== "CHAT") {
+        sendMessage(socket, { type: "ERROR", message: "Activity room is fixed" });
+        return;
+    }
     switch (data.type) {
         case "JOIN_ROOM": {
             const previousRoom = roomManager.getClientRoom(clientId);
 
             const room = roomManager.joinRoom(
                 clientId,
-                data.roomId
+                "guest:" + data.roomId
             );
 
             if (previousRoom && previousRoom.id !== room.id) {
@@ -56,12 +66,13 @@ export function handleMessage(
             }
 
             for (const memberId of room.getMembers()) {
-                const memberSocket = clients.get(memberId);
+                const memberSocket = clients.get(memberId)?.socket;
 
                 if (memberSocket) {
                     sendMessage(memberSocket, {
                         type: "MESSAGE",
-                        senderId: clientId,
+                        senderId: sender.userId,
+                        username: sender.username,
                         message: data.message
                     });
                 }
@@ -74,12 +85,14 @@ export function handleMessage(
 
 export function broadcastRoomState(
     room: Room,
-    clients: Map<string, WebSocket>
+    clients: Clients
 ): void {
-    const members = room.getMembers();
+    const connections = room.getMembers();
+    const members = [...new Set(connections.map(id => clients.get(id)?.userId)
+        .filter((id): id is string => id !== undefined))];
 
-    for (const memberId of members) {
-        const socket = clients.get(memberId);
+    for (const memberId of connections) {
+        const socket = clients.get(memberId)?.socket;
 
         if (socket) {
             sendMessage(socket, {

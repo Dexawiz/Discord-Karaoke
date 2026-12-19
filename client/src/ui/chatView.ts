@@ -1,5 +1,5 @@
 export function renderChatMessage(
-    senderId: string,
+    username: string,
     message: string
 ): void {
     const chat = document.getElementById("chat-messages");
@@ -11,7 +11,7 @@ export function renderChatMessage(
     const element = document.createElement("p");
 
     element.textContent =
-        `${senderId.slice(0, 8)}: ${message}`;
+        `${username}: ${message}`;
 
     chat.appendChild(element);
 }

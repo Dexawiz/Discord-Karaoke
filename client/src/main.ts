@@ -64,7 +64,12 @@ async function initializeDiscord(): Promise<void> {
         const sdk = await initializeDiscordSdk();
 
         if (!sdk) {
-            renderDiscordStatus("Browser mode");
+            if (import.meta.env.DEV) {
+                renderDiscordStatus("Browser mode");
+                startSocket();
+            } else {
+                renderDiscordStatus("Open this Activity in Discord");
+            }
             return;
         }
 
@@ -78,14 +83,15 @@ async function initializeDiscord(): Promise<void> {
 
         renderDiscordStatus("Authenticating...");
 
-        const user = await authenticateDiscord(sdk);
+        const { user, ticket } = await authenticateDiscord(sdk);
 
         renderDiscordUser(
             user.username,
             user.id
         );
 
-        renderDiscordStatus("Discord authenticated");
+        renderDiscordStatus("Checking Activity membership...");
+        startSocket(ticket);
 
     } catch (error) {
         renderDiscordStatus("Discord authentication failed");
@@ -95,13 +101,30 @@ async function initializeDiscord(): Promise<void> {
 }
 // WebSocket initialization
 
-const socket = connectWebSocket(
-    handleServerMessage,
-    () => {
+let socket: WebSocket | undefined;
+
+function startSocket(ticket?: string): void {
+    const connection = connectWebSocket(data => {
+        if (data.type === "CONNECTED") {
+            socket = connection;
+            if (ticket) renderDiscordStatus("Discord authenticated");
+            else setRoomControls(true);
+        }
+        if (data.type === "ROOM_STATE") setChat(true);
+        if (data.type === "ROOM_LEFT") setChat(false);
+        handleServerMessage(data);
+    }, () => {
+        socket = undefined;
+        setChat(false);
+        setRoomControls(false);
         resetRoom();
         renderOnlineCount(0);
-    }
-);
+        renderDiscordStatus("Disconnected. Reopen the Activity or reload the page.");
+    });
+    connection.addEventListener("open", () => {
+        sendCommand(connection, ticket ? { type: "AUTH", ticket } : { type: "GUEST" });
+    }, { once: true });
+}
 
 // Chat
 
@@ -114,7 +137,7 @@ const messageInput =
 sendButton?.addEventListener("click", () => {
     const message = messageInput?.value.trim();
 
-    if (!message || !messageInput) {
+    if (!socket || !message || !messageInput) {
         return;
     }
 
@@ -142,7 +165,7 @@ const leaveButton =
 joinButton?.addEventListener("click", () => {
     const roomId = roomInput?.value.trim();
 
-    if (!roomId) {
+    if (!socket || !roomId) {
         return;
     }
 
@@ -153,10 +176,25 @@ joinButton?.addEventListener("click", () => {
 });
 
 leaveButton?.addEventListener("click", () => {
+    if (!socket) return;
     sendCommand(socket, {
         type: "LEAVE_ROOM"
     });
 });
+
+function setChat(enabled: boolean): void {
+    if (sendButton) sendButton.disabled = !enabled;
+    if (messageInput) messageInput.disabled = !enabled;
+}
+
+function setRoomControls(visible: boolean): void {
+    for (const element of [roomInput, joinButton, leaveButton]) {
+        if (element) element.hidden = !visible;
+    }
+}
+
+setChat(false);
+setRoomControls(false);
 
 // Start application
 

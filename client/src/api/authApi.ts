@@ -1,12 +1,12 @@
 export async function exchangeDiscordCode(
-    code: string
-): Promise<string> {
+    code: string, instanceId: string
+): Promise<{ access_token: string; ticket: string }> {
     const response = await fetch("/api/auth/discord", {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({ code })
+        body: JSON.stringify({ code, instanceId })
     });
 
     if (!response.ok) {
@@ -17,9 +17,9 @@ export async function exchangeDiscordCode(
 
     const data = await response.json();
 
-    if (typeof data?.access_token !== "string") {
+    if (typeof data?.access_token !== "string" || typeof data.ticket !== "string") {
         throw new Error("Invalid access token response");
     }
 
-    return data.access_token;
+    return data;
 }

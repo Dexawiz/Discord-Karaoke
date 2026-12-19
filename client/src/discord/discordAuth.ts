@@ -10,15 +10,15 @@ export async function authenticateDiscord(sdk: DiscordSDK) {
         scope: ["identify"]
     });
 
-    const accessToken = await exchangeDiscordCode(code);
+    const { access_token, ticket } = await exchangeDiscordCode(code, sdk.instanceId);
 
     const auth = await sdk.commands.authenticate({
-        access_token: accessToken
+        access_token
     });
 
     if (!auth) {
         throw new Error("Discord authentication failed");
     }
 
-    return auth.user;
+    return { user: auth.user, ticket };
 }
