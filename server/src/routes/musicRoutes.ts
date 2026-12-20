@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { MusicProvider } from "../music/MusicProvider.js";
 
-export function createMusicRoutes(provider: MusicProvider): Router {
+export function createMusicRoutes(provider: Pick<MusicProvider, "search">): Router {
     const router = Router();
 
     router.get("/search", async (req, res) => {

@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { MusicAction, MusicState, QueueCommand, Song } from "@karaoke/shared";
-import { catalog } from "../music/catalog.js";
+import type { RemoteTrack } from "../music/YouTubeProvider.js";
+import { catalog, youtube } from "../music/catalog.js";
 import { MusicQueue } from "../music/MusicQueue.js";
 import { load } from "./node.js";
 
 export class LavalinkPlayer {
     private readonly queue = new MusicQueue();
     private song?: Song;
+    // Keep queued tracks usable even after the global search cache evicts them.
+    private readonly queued = new Map<string, RemoteTrack>();
+    private selectedRemote?: RemoteTrack;
     private key?: string;
     private status: MusicState["status"] = "idle";
     private position = 0;
@@ -38,14 +42,16 @@ export class LavalinkPlayer {
         return task;
     }
 
-    private async play(id?: string) {
-        const song = id ? await catalog.getSong(id) : undefined;
+    private async play(id?: string, pinned?: RemoteTrack) {
+        const remote = pinned ?? (id ? youtube.get(id) : undefined);
+        const song = remote?.song ?? (id ? await catalog.getSong(id) : undefined);
         if (id && !song) throw new Error("Unknown song");
-        const track = await this.resolveTrack(song ? catalog.filename(song.id) : "demo.ogg");
+        const track = remote ?? await this.resolveTrack(song ? catalog.filename(song.id) : "demo.ogg");
         if (this.closed) return;
         const key = randomUUID();
         await this.patch({ track: { encoded: track.encoded, userData: { key } }, paused: false, position: 0 });
         this.stopped = false;
+        this.selectedRemote = remote;
         this.song = song ?? undefined;
         this.key = key;
         this.position = 0;
@@ -55,7 +61,9 @@ export class LavalinkPlayer {
     private async advance() {
         while (!this.closed && this.queue.size) {
             const item = this.queue.next()!;
-            try { await this.play(item.songId); return; }
+            const remote = this.queued.get(item.entryId);
+            this.queued.delete(item.entryId);
+            try { await this.play(item.songId, remote); return; }
             catch {
                 if (!this.closed) this.publish({ ...this.snapshot(), error: "Cannot play " + item.title });
             }
@@ -68,7 +76,7 @@ export class LavalinkPlayer {
                 if (id) return this.play(id);
                 if (this.status !== "idle") return;
                 if (this.queue.size) return this.advance();
-                return this.play(this.song?.id);
+                return this.play(this.song?.id, this.selectedRemote);
             }
             if (action === "STOP") {
                 await this.patch({ track: { encoded: null } });
@@ -87,10 +95,15 @@ export class LavalinkPlayer {
     updateQueue(command: QueueCommand, username: string) {
         return this.run(async () => {
             if (command.type === "QUEUE_SKIP") return this.advance();
-            if (command.type === "QUEUE_REMOVE") return this.queue.remove(command.entryId);
-            const song = await catalog.getSong(command.songId);
+            if (command.type === "QUEUE_REMOVE") {
+                this.queued.delete(command.entryId);
+                return this.queue.remove(command.entryId);
+            }
+            const remote = youtube.get(command.songId);
+            const song = remote?.song ?? await catalog.getSong(command.songId);
             if (!song) throw new Error("Unknown song");
-            this.queue.add(song, username);
+            const entry = this.queue.add(song, username);
+            if (remote) this.queued.set(entry.entryId, remote);
             if (!this.stopped && this.status === "idle" && this.queue.size === 1) await this.advance();
         });
     }

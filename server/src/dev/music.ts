@@ -1,13 +1,27 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { VoiceManager } from "../bot/VoiceManager.js";
 import { load, request } from "../lavalink/node.js";
+import { catalog, musicService } from "../music/catalog.js";
+import { runTerminal } from "./terminal.js";
 import { playDemo } from "./playDemo.js";
 
 async function main() {
     process.env.AUDIO_ENGINE = "lavalink";
+    process.env.MUSIC_DEBUG ??= "1";
     const info = await request("info");
-    const demo = await load("demo.ogg");
-    console.log("Lavalink", info.version.semver, "demo.ogg", demo.info.length, "ms");
+    if (process.argv[2] === "--search") {
+        if (!info.sourceManagers.includes("youtube")) throw new Error("YouTube plugin missing in Lavalink");
+        const songs = await musicService.search("yt:" + process.argv.slice(3).join(" "));
+        console.table(songs.map(({ title, artist, durationMs }) => ({ title, artist, durationMs })));
+        return;
+    }
+    const demoMode = process.argv.includes("--demo");
+    if (demoMode || process.argv.includes("--check")) {
+        const demo = await load("demo.ogg");
+        console.log("Lavalink", info.version.semver, "demo.ogg", demo.info.length, "ms");
+    } else {
+        console.log("Lavalink", info.version.semver, "| Local tracks:", await catalog.scan());
+    }
     if (process.argv.includes("--check")) return;
 
     const token = (process.env.DEV_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN)?.trim();
@@ -32,7 +46,8 @@ async function main() {
         });
         clearTimeout(timer);
         console.log("Bot online:", client.user?.tag);
-        await playDemo(client, new VoiceManager(client), userId, guildId, controller.signal);
+        const run = demoMode ? playDemo : runTerminal;
+        await run(client, new VoiceManager(client), userId, guildId, controller.signal);
     } finally {
         clearTimeout(timer);
         process.off("SIGINT", stop);

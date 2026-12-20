@@ -11,7 +11,7 @@ function songRow(song: Song): HTMLLIElement {
     const seconds = Math.floor(song.durationMs / 1000);
 
     info.textContent = song.title;
-    artist.textContent = song.artist;
+    artist.textContent = song.artist + (song.provider === "youtube" ? " · YouTube" : "");
     duration.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     info.append(artist);
     const play = document.createElement("button");

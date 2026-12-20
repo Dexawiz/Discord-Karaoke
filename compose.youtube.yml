@@ -1,0 +1,5 @@
+services:
+  lavalink:
+    environment:
+      LAVALINK_PLUGINS_0_DEPENDENCY: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      LAVALINK_PLUGINS_0_REPOSITORY: "https://maven.lavalink.dev/releases"

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { findChannel } from "./findChannel.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Client } from "discord.js";
 import type { VoiceManager } from "../bot/VoiceManager.js";
@@ -6,17 +6,7 @@ import type { VoiceManager } from "../bot/VoiceManager.js";
 export async function playDemo(client: Client, voice: VoiceManager, userId: string,
     guildId: string | undefined, signal: AbortSignal) {
     signal.throwIfAborted();
-    const matches = client.guilds.cache.filter(guild =>
-        (!guildId || guild.id === guildId) && !!guild.voiceStates.cache.get(userId)?.channelId
-    );
-    const guild = matches.first();
-    if (!guild) throw new Error("Join a voice channel on a server with this bot. Check DEV_USER_ID and DEV_GUILD_ID.");
-    if (matches.size !== 1) throw new Error("Multiple voice channels found. Set DEV_GUILD_ID.");
-    if (guild.members.me?.voice.channelId) throw new Error("Bot already in voice. Disconnect it before testing.");
-
-    const channelId = guild.voiceStates.cache.get(userId)!.channelId!;
-    const instanceId = "dev:" + randomUUID();
-    const target = { instanceId, guildId: guild.id, channelId, userId };
+    const { target, guild, channelId, instanceId } = findChannel(client, userId, guildId);
     const release = () => voice.release(instanceId);
     signal.addEventListener("abort", release, {once:true});
     let started = false;

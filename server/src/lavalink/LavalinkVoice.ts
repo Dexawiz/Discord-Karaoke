@@ -1,3 +1,4 @@
+import { debugLavalink, explainException } from "./diagnostics.js";
 import type { Guild } from "discord.js";
 import type { MusicState } from "@karaoke/shared";
 import { connect, request } from "./node.js";
@@ -73,6 +74,13 @@ export class LavalinkVoice {
                             void this.music.event("playerUpdate", undefined, undefined, msg.state.position);
                         } else if (msg.op === "event") {
                             if (msg.type === "WebSocketClosedEvent") return this.disconnect();
+                            if (msg.type === "TrackExceptionEvent") {
+                                debugLavalink("TrackExceptionEvent: " + explainException(msg.exception));
+                            } else if (msg.type === "TrackStuckEvent") {
+                                debugLavalink("TrackStuckEvent");
+                            } else if (msg.type === "TrackEndEvent" && msg.reason === "loadFailed") {
+                                debugLavalink("TrackEndEvent: loadFailed");
+                            }
                             void this.music.event(msg.type, msg.track?.userData?.key, msg.reason);
                         }
                     } catch { this.disconnect(); }
