@@ -1,3 +1,4 @@
+import { setupRelay } from "./dev/relay.js";
 import { startAudioNode } from "./lavalink/managed.js";
 import { catalog, musicService } from "./music/catalog.js";
 import { createMusicRoutes } from "./routes/musicRoutes.js";
@@ -21,8 +22,15 @@ app.use(express.json());
 app.use("/api", appRoutes);
 app.use("/api/auth", authRoutes);
 
-console.log("Songs indexed", await catalog.scan());
-app.use("/api/music", createMusicRoutes(musicService));
+const relayMode = process.env.KARAOKE_LOCAL_BOT === "true";
+if (relayMode) {
+    app.use("/api/music", (_req, res) => {
+        res.status(403).json({error:"Use the authenticated Activity for local search"});
+    });
+} else {
+    console.log("Songs indexed", await catalog.scan());
+    app.use("/api/music", createMusicRoutes(musicService));
+}
 
 // Static frontend files
 
@@ -36,34 +44,24 @@ app.use(express.static(clientDistPath));
 
 const server = createServer(app);
 
-const stopAudio = await startAudioNode();
+const stopAudio = relayMode ? async () => {} : await startAudioNode();
 async function shutdown() {
     await stopAudio();
     process.exit(0);
 }
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
-const bot = new MusicBot();
-
-setupWebSocketServer(server, bot.voice);
+if (relayMode) {
+    setupRelay(server);
+    console.log("Local bot mode. Waiting for worker.");
+} else {
+    const bot = new MusicBot();
+    setupWebSocketServer(server, bot.voice);
+    const token = process.env.DISCORD_BOT_TOKEN?.trim();
+    if (token) void bot.start(token).catch(() => console.error("Bot login failed"));
+    else console.warn("Bot disabled: missing DISCORD_BOT_TOKEN");
+}
 
 server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
 });
-
-// Discord Bot
-
-const token = process.env.DISCORD_BOT_TOKEN?.trim();
-
-if (token) {
-    void bot.start(token).catch((error: unknown) => {
-        console.error(
-            "Bot login failed:",
-            error instanceof Error
-                ? error.message
-                : "Unknown error"
-        );
-    });
-} else {
-    console.warn("Bot disabled: missing DISCORD_BOT_TOKEN");
-}

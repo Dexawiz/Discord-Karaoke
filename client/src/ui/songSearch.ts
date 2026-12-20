@@ -1,5 +1,6 @@
 import { musicPanel } from "./musicPanel";
-import { SongSchema, type Song } from "@karaoke/shared";
+import { sendCommand } from "../websocket/websocket";
+import { SongSchema, type Song, type ServerMessage } from "@karaoke/shared";
 
 import { icon, paint } from "./design";
 
@@ -41,6 +42,43 @@ function songRow(song: Song): HTMLLIElement {
     return row;
 }
 
+let localSocket: WebSocket | undefined;
+let serial = 0;
+let receive: ((message: Extract<ServerMessage,{type:"LOCAL_RESULTS"}>) => void) | undefined;
+
+export function localSearchMessage(message: ServerMessage, socket: WebSocket) {
+    if (message.type === "CONNECTED" && message.localBot) {
+        localSocket = socket;
+        socket.addEventListener("close", () => {
+            if (localSocket === socket) localSocket = undefined;
+        }, {once:true});
+        document.querySelector("#song-query")!.dispatchEvent(new Event("input"));
+    } else if (message.type === "LOCAL_RESULTS" && socket === localSocket) receive?.(message);
+}
+
+function localSearch(socket: WebSocket, query: string, signal: AbortSignal): Promise<Song[]> {
+    const requestId = ++serial;
+    return new Promise((resolve,reject) => {
+        const cancel = () => { cleanup(); reject(new Error("Local search unavailable")); };
+        const timeout = window.setTimeout(cancel,12000);
+        function cleanup() {
+            window.clearTimeout(timeout);
+            signal.removeEventListener("abort",cancel);
+            socket.removeEventListener("close",cancel);
+            receive = undefined;
+        }
+        receive = message => {
+            if (message.requestId !== requestId) return;
+            if (message.failed) return cancel();
+            cleanup();
+            resolve(message.songs);
+        };
+        signal.addEventListener("abort",cancel,{once:true});
+        socket.addEventListener("close",cancel,{once:true});
+        if (!sendCommand(socket,{type:"LOCAL_SEARCH",query,requestId})) cancel();
+    });
+}
+
 export function initSongSearch(): void {
     const input = document.querySelector<HTMLInputElement>("#song-query")!;
     const status = document.querySelector("#song-status")!;
@@ -50,10 +88,18 @@ export function initSongSearch(): void {
 
     async function search(query: string, signal: AbortSignal): Promise<void> {
         try {
-            const params = new URLSearchParams({ q: query });
-            const response = await fetch("/api/music/search?" + params, { signal });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            const songs = resultsSchema.parse(await response.json());
+            let songs: Song[];
+            if (localSocket) songs = await localSearch(localSocket,query,signal);
+            else {
+                const params = new URLSearchParams({ q: query });
+                const response = await fetch("/api/music/search?" + params, { signal });
+                if (response.status === 403) {
+                    if (!signal.aborted) status.textContent = "Local test · waiting for Discord and bot";
+                    return;
+                }
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                songs = resultsSchema.parse(await response.json());
+            }
             if (signal.aborted) return;
 
             list.replaceChildren(...songs.map(songRow));

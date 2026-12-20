@@ -1,4 +1,4 @@
-import { initSongSearch } from "./ui/songSearch";
+import { initSongSearch, localSearchMessage } from "./ui/songSearch";
 import "./style.css";
 import { initDesign } from "./ui/design";
 import { musicPanel } from "./ui/musicPanel";
@@ -109,6 +109,7 @@ let socket: WebSocket | undefined;
 
 function startSocket(ticket?: string): void {
     const connection = connectWebSocket(data => {
+        localSearchMessage(data,connection);
         if (data.type === "CONNECTED") {
             socket = connection;
             if (ticket) renderDiscordStatus("Discord authenticated");

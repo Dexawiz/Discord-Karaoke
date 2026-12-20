@@ -1,3 +1,4 @@
+import { SongSchema } from "./Song.js";
 import { z } from "zod";
 
 // Server → Client
@@ -16,7 +17,8 @@ export const ChatMessageSchema = z.object({
 
 export const ConnectedSchema = z.object({
     type: z.literal("CONNECTED"),
-    clientId: z.string().uuid()
+    clientId: z.string().uuid(),
+    localBot: z.boolean().optional()
 });
 
 export const ErrorMessageSchema = z.object({
@@ -67,6 +69,10 @@ export type MusicState = z.infer<typeof MusicStateSchema>;
 
 export const ServerMessageSchema = z.discriminatedUnion("type", [
     MusicStateSchema,
+    z.object({
+        type: z.literal("LOCAL_RESULTS"), requestId: z.number().int(),
+        songs: SongSchema.array().max(20), failed: z.boolean()
+    }),
     z.object({ type: z.literal("MUSIC_ERROR"), message: z.string() }),
     OnlineCountSchema,
     ChatMessageSchema,
@@ -115,6 +121,10 @@ export type QueueCommand = z.infer<typeof addSong | typeof removeSong | typeof s
 
 export const ClientMessageSchema = z.discriminatedUnion("type", [
     addSong, removeSong, skipSong,
+    z.object({
+        type: z.literal("LOCAL_SEARCH"), requestId: z.number().int(),
+        query: z.string().trim().max(1024)
+    }).strict(),
     z.object({ type: z.literal("PLAY_SONG"), songId: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
     z.object({ type: z.literal("MUSIC"), action: MusicActionSchema }).strict(),
     z.object({
