@@ -7,9 +7,15 @@ const label = document.querySelector<HTMLElement>("#voice-status")!;
 export const voicePanel = {
     update(socket: WebSocket, status: "idle" | "connecting" | "ready") {
         panel.hidden = false;
-        label.textContent = "Voice: " + status;
+        label.textContent = "";
+        panel.dataset.status = status;
+        const hint = document.getElementById("lyric-current")!;
+        if (status !== "ready") {
+            hint.textContent = status === "connecting" ? "Connecting…" : "Ready to sing?";
+            hint.nextElementSibling!.textContent = "Connect to voice, then choose a song.";
+        }
         button.disabled = status === "connecting";
-        button.textContent = status === "ready" ? "Disconnect" : "Connect to voice";
+        button.querySelector("span")!.textContent = status === "ready" ? "Disconnect" : status === "connecting" ? "Connecting…" : "Connect to voice";
         button.onclick = () => {
             button.disabled = sendCommand(socket, {
                 type: status === "ready" ? "VOICE_LEAVE" : "VOICE_JOIN"
@@ -22,6 +28,7 @@ export const voicePanel = {
     },
     hide() {
         panel.hidden = true;
+        label.textContent = "";
         button.onclick = null;
     }
 };

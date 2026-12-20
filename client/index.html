@@ -1,92 +1,76 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0" />
-    <title>Discord Karaoke</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Karaoke Party</title>
 </head>
 <body>
-    <div id="app">
-        <h1 id="app-name">Discord Karaoke</h1>
-        <p id="app-version"></p>
-        <p id="app-description"></p>
-        <p id="server-status">Connecting to server...</p>
-        <p id="online-count">Online: 0</p>
-
-        <section>
-            <h2>Rooms</h2>
-
-            <input id="room-input"
-                   type="text"
-                   placeholder="Room ID"
-                   maxlength="64" />
-
-            <button id="join-room-button">Join room</button>
-            <button id="leave-room-button">Leave room</button>
-
-            <p id="current-room">No room joined</p>
-            <p id="room-members">Room members: 0</p>
-        </section>
-
-        <section>
-            <div id="voice-panel" hidden>
-                <h2>Voice</h2>
-                <button type="button" id="voice-toggle">Connect to voice</button>
-                <p id="voice-status" role="status"></p>
-                <section id="music" hidden aria-label="Music player">
-                    <div class="track">
-                        <span class="art" aria-hidden="true">♫</span>
-                        <div><strong id="music-title">Night Tram</strong>
-                            <small id="music-label">Instrumental demo</small></div>
-                        <time id="music-clock">0:00 / 0:32</time>
-                    </div>
-                    <progress id="music-progress" max="32000" value="0" aria-label="Playback position"></progress>
-                    <div class="controls">
-                        <button type="button" id="music-toggle">Play</button>
-                        <button type="button" id="music-stop" disabled>Stop</button>
-                        <button type="button" id="skip" disabled>Skip</button>
-                    </div>
-                    <div id="music-error" role="alert"></div>
-                    <section id="lyrics" aria-label="Lyrics" hidden>
-                        <div id="lyric-before"></div>
-                        <div id="lyric-current" aria-live="polite"></div>
-                        <div id="lyric-after"></div>
-                    </section>
-                    <h3 id="queue-title">Up next</h3>
-                    <ol id="queue"></ol>
-                </section>
-            </div>
-            <section id="catalog">
-                <h2>Music library</h2>
-                <small id="voice-hint">Open the Activity in Discord and connect the bot to voice to play or queue songs.</small>
-                <input id="song-query" type="search" maxlength="1024"
-                       aria-label="Search music" placeholder="Song, artist or YouTube link" />
-                <p id="song-status" role="status"></p>
-                <ul id="song-results"></ul>
-            </section>
-            <h2>Chat</h2>
-
-            <div id="chat-messages"></div>
-
-            <input id="message-input"
-                   type="text"
-                   placeholder="Write a message..."
-                   maxlength="500" />
-
-            <button id="send-button">Send</button>
-
-            <h2>Discord</h2>
-
-            <p id="discord-status">Initializing...</p>
-            <p id="discord-instance"></p>
-            <p id="discord-channel"></p>
-            <p id="discord-guild"></p>
-            <p id="discord-username"></p>
-            <p id="discord-user-id"></p>
-        </section>
+  <header>
+    <h1><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M4 15v7m8-13v19m8-24v28m8-22v16m8-12v8" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg>Karaoke Party</h1>
+    <span id="discord-status" role="status">Connecting…</span>
+    <div class="members" title="People in this room"><i data-icon="people"></i><span id="room-members">0</span></div>
+    <div id="voice-panel" hidden>
+      <button id="voice-toggle"><i data-icon="sound"></i><span>Connect to voice</span></button>
     </div>
-
-    <script type="module" src="/src/main.ts"></script>
+  </header>
+  <div id="voice-status" role="alert"></div>
+  <main>
+    <section class="stage">
+      <section id="music" aria-label="Player">
+        <div class="cover" id="cover"></div>
+        <div class="metadata">
+          <h2 id="music-title">Night Tram</h2>
+          <div id="music-label">Instrumental demo</div>
+        </div>
+        <div class="transport">
+          <progress id="music-progress" max="32000" value="0" aria-label="Playback position"></progress>
+          <div class="times"><time id="music-clock">0:00</time><time id="duration">0:32</time></div>
+          <div class="controls">
+            <button id="music-stop" aria-label="Stop" title="Stop" disabled><i data-icon="stop"></i></button>
+            <button id="music-toggle" aria-label="Play" title="Play" disabled><i data-icon="play"></i></button>
+            <button id="skip" aria-label="Skip" title="Skip" disabled><i data-icon="skip"></i></button>
+          </div>
+        </div>
+        <div id="music-error" role="alert"></div>
+      </section>
+      <section id="lyrics" aria-label="Lyrics">
+        <div class="lyricbar">
+          <span><i data-icon="mic"></i><b id="mode">Lyrics</b></span>
+          <button id="focus" aria-label="Focus on lyrics" aria-pressed="false" title="Focus on lyrics"><i data-icon="expand"></i></button>
+        </div>
+        <div id="verses">
+          <div></div><div></div><div id="lyric-current" aria-live="polite">Ready to sing?</div><div>Open this Activity in Discord to play music together.</div><div></div>
+        </div>
+      </section>
+    </section>
+    <aside>
+      <nav aria-label="Room tools">
+        <button data-panel="catalog" aria-pressed="true"><i data-icon="search"></i>Search</button>
+        <button data-panel="upnext" aria-pressed="false"><i data-icon="queue"></i>Queue <span id="queue-title">0</span></button>
+        <button data-panel="chat" aria-pressed="false"><i data-icon="chat"></i>Chat</button>
+      </nav>
+      <section id="catalog">
+        <label class="field"><i data-icon="search"></i><input id="song-query" type="search" maxlength="1024" aria-label="Search music" placeholder="Song, artist or YouTube link"></label>
+        <div id="song-status" role="status">Searching…</div>
+        <ul id="song-results"></ul>
+      </section>
+      <section id="upnext" hidden>
+        <h3>Up next</h3>
+        <ol id="queue"></ol>
+      </section>
+      <section id="chat" hidden>
+        <div class="room-controls">
+          <input id="room-input" placeholder="Room ID" aria-label="Room ID" maxlength="64">
+          <button id="join-room-button">Join</button><button id="leave-room-button">Leave</button>
+        </div>
+        <div id="current-room"></div>
+        <div id="chat-messages" role="log"></div>
+        <div class="field"><input id="message-input" maxlength="500" placeholder="Write a message…" aria-label="Message">
+          <button id="send-button" aria-label="Send"><i data-icon="send"></i></button></div>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

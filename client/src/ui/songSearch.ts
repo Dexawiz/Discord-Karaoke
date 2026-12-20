@@ -1,6 +1,8 @@
 import { musicPanel } from "./musicPanel";
 import { SongSchema, type Song } from "@karaoke/shared";
 
+import { icon, paint } from "./design";
+
 const resultsSchema = SongSchema.array().max(20);
 
 function songRow(song: Song): HTMLLIElement {
@@ -10,25 +12,32 @@ function songRow(song: Song): HTMLLIElement {
     const duration = document.createElement("span");
     const seconds = Math.floor(song.durationMs / 1000);
 
-    info.textContent = song.title;
-    artist.textContent = song.artist + (song.provider === "youtube" ? " · YouTube" : "");
+    const art = document.createElement("span");
+    art.className = "cover";
+    paint(art, song.id, song.title);
+    const name = document.createElement("strong");
+    name.textContent = name.title = song.title;
+    info.append(name);
+    artist.textContent = (song.title === "Night Tram" && song.artist === "Unknown artist" ? "Instrumental demo" : song.artist) + (song.provider === "youtube" ? " · YouTube" : "");
     duration.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     info.append(artist);
     const play = document.createElement("button");
     play.type = "button";
     play.className = "song-play";
-    play.textContent = "Play";
+    play.append(icon("play"));
+    play.title = "Play now";
     play.setAttribute("aria-label", "Play " + song.title);
     play.disabled = !musicPanel.connected;
     play.onclick = () => musicPanel.playSong(song.id);
     const add = document.createElement("button");
     add.type = "button";
     add.className = "song-play";
-    add.textContent = "+ Queue";
+    add.append(icon("plus"));
+    add.title = "Add to queue";
     add.setAttribute("aria-label", "Queue " + song.title);
     add.disabled = !musicPanel.connected;
     add.onclick = () => musicPanel.enqueue(song.id);
-    row.append(info, duration, play, add);
+    row.append(art, info, duration, play, add);
     return row;
 }
 
@@ -48,7 +57,7 @@ export function initSongSearch(): void {
             if (signal.aborted) return;
 
             list.replaceChildren(...songs.map(songRow));
-            status.textContent = songs.length ? "Showing " + songs.length + " tracks"
+            status.textContent = songs.length ? query ? songs.length + " results" : "Local library"
                 : query ? "No matches" : "No songs in the library";
         } catch (error) {
             if (signal.aborted) return;

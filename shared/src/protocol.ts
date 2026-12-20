@@ -47,6 +47,8 @@ const MusicStateSchema = z.object({
     lyrics: z.object({
         status: z.enum(["loading", "synced", "missing", "error"]),
         index: z.number().int(),
+        earlier: z.string().max(400).optional(),
+        later: z.string().max(400).optional(),
         previous: z.string().max(400),
         current: z.string().max(400),
         next: z.string().max(400)

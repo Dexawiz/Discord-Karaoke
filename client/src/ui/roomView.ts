@@ -9,12 +9,12 @@ export function renderRoomState(
         document.getElementById("room-members");
 
     if (roomElement) {
-        roomElement.textContent = `Room: ${roomId}`;
+        roomElement.textContent = roomId.startsWith("discord:") ? "Room chat" : `Room: ${roomId}`;
     }
 
     if (membersElement) {
         membersElement.textContent =
-            `Room members: ${members.length}`;
+            `${members.length}`;
     }
 }
 
@@ -30,6 +30,6 @@ export function renderRoomLeft(): void {
     }
 
     if (membersElement) {
-        membersElement.textContent = "Room members: 0";
+        membersElement.textContent = "0";
     }
 }

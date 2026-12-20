@@ -2,6 +2,7 @@ export function renderDiscordStatus(status: string): void {
     const element = document.getElementById("discord-status");
 
     if (element) {
+        element.hidden = status === "Discord authenticated";
         element.textContent = status;
     }
 }

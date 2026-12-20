@@ -1,5 +1,6 @@
 import { initSongSearch } from "./ui/songSearch";
 import "./style.css";
+import { initDesign } from "./ui/design";
 import { musicPanel } from "./ui/musicPanel";
 import { voicePanel } from "./ui/voicePanel";
 
@@ -205,6 +206,7 @@ function setRoomControls(visible: boolean): void {
     }
 }
 
+initDesign();
 setChat(false);
 setRoomControls(false);
 

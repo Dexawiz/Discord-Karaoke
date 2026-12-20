@@ -1,7 +1,8 @@
 import type { MusicAction, MusicState, QueueEntry, QueueCommand } from "@karaoke/shared";
 import { sendCommand } from "../websocket/websocket";
 
-const panel = document.querySelector<HTMLElement>("#music")!;
+import { icon, paint } from "./design";
+const cover = document.getElementById("cover")!;
 const toggle = document.querySelector<HTMLButtonElement>("#music-toggle")!;
 const stop = document.querySelector<HTMLButtonElement>("#music-stop")!;
 const progress = document.querySelector<HTMLProgressElement>("#music-progress")!;
@@ -26,17 +27,24 @@ toggle.onclick = () => send(action);
 stop.onclick = () => send("STOP");
 
 function render(state: MusicState): void {
-    if (!socket) return;
     renderQueue(state.queue ?? []);
     renderLyrics(state);
-    title.textContent = state.title;
-    label.textContent = (state.artist ?? "Instrumental demo") + " · " + state.status;
+    paint(cover, state.songId ?? "", state.title);
+    title.title = title.textContent = state.title;
+    label.textContent = state.artist && state.artist !== "Unknown artist" ? state.artist : state.title === "Night Tram" ? "Instrumental demo" : "Unknown artist";
+    document.body.dataset.playback = state.status;
     progress.max = state.durationMs;
     progress.value = state.positionMs;
-    clock.textContent = time(state.positionMs) + " / " + time(state.durationMs);
+    clock.textContent = time(state.positionMs);
+    document.getElementById("duration")!.textContent = time(state.durationMs);
     action = state.status === "playing" ? "PAUSE" : state.status === "paused" ? "RESUME" : "PLAY";
-    toggle.disabled = state.status === "buffering";
-    toggle.textContent = toggle.disabled ? "Loading…" : action[0] + action.slice(1).toLowerCase();
+    toggle.disabled = !socket || state.status === "buffering";
+    const name = state.status === "buffering" ? "Loading" : action[0] + action.slice(1).toLowerCase();
+    if (toggle.title !== name) {
+        toggle.title = name;
+        toggle.setAttribute("aria-label", name);
+        toggle.replaceChildren(icon(name === "Loading" ? "loading" : action === "PAUSE" ? "pause" : "play"));
+    }
     stop.disabled = state.status === "idle";
     if (state.error) error.textContent = state.error;
 }
@@ -52,8 +60,7 @@ export const musicPanel = {
     connect(connection: WebSocket | null) {
         if (socket === connection) return;
         socket = connection;
-        panel.hidden = !connection;
-        document.querySelector<HTMLElement>("#voice-hint")!.hidden = !!connection;
+
         document.querySelectorAll<HTMLButtonElement>(".song-play").forEach(button => {
             button.disabled = !connection;
         });
@@ -78,7 +85,7 @@ skip.onclick = () => queueCommand({ type: "QUEUE_SKIP" });
 
 function renderQueue(items: QueueEntry[]): void {
     skip.disabled = items.length === 0;
-    heading.textContent = "Up next · " + items.length + "/20";
+    heading.textContent = String(items.length);
     // Preserve keyboard focus when only playback time changes.
     const ids = items.map(item => item.entryId).join(",");
     if (ids === lastIds) return;
@@ -92,7 +99,7 @@ function renderQueue(items: QueueEntry[]): void {
         by.textContent = item.artist + " · Added by " + item.addedBy;
         info.append(by);
         remove.type = "button";
-        remove.textContent = "Remove";
+        remove.append(icon("close"));
         remove.setAttribute("aria-label", "Remove " + item.title);
         remove.onclick = () => queueCommand({ type: "QUEUE_REMOVE", entryId: item.entryId });
         row.append(info, remove);
@@ -101,24 +108,28 @@ function renderQueue(items: QueueEntry[]): void {
 }
 
 const lyrics = document.querySelector<HTMLElement>("#lyrics")!;
-const before = document.querySelector<HTMLElement>("#lyric-before")!;
-const current = document.querySelector<HTMLElement>("#lyric-current")!;
-const after = document.querySelector<HTMLElement>("#lyric-after")!;
+const rows = Array.from(lyrics.querySelectorAll<HTMLElement>("#verses > div"));
+const mode = document.getElementById("mode")!;
 
 function renderLyrics(state: MusicState) {
     const frame = state.lyrics;
-    lyrics.hidden = !frame || state.status === "buffering";
-    if (!frame || lyrics.hidden) return;
-    const text = frame.status === "synced" ? frame.current || "♫"
-        : frame.status === "missing" ? "No synced lyrics"
-        : frame.status === "loading" ? "Looking for lyrics…" : "Lyrics unavailable";
-    if (before.textContent !== frame.previous) before.textContent = frame.previous;
-    if (after.textContent !== frame.next) after.textContent = frame.next;
-    if (current.textContent !== text) {
-        current.textContent = text;
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            current.animate([{opacity: .45, transform: "translateY(6px)"}, {opacity: 1, transform: "translateY(0)"}],
-                { duration: 230, easing: "ease-out" });
-        }
+    const synced = frame?.status === "synced" && state.status !== "buffering";
+    mode.textContent = state.status === "paused" ? "Paused" : synced ? "Live lyrics" : "Lyrics";
+    const fallback = state.status === "idle" ? socket ? "Pick a song" : "Ready to sing?"
+        : state.status === "buffering" ? "Loading track…"
+        : frame?.status === "loading" ? "Looking for lyrics…"
+        : frame?.status === "error" ? "Lyrics unavailable" : "No synced lyrics";
+    const hint = state.status !== "idle" ? "" : socket ? "Press play or choose a song from Search." : "Connect to voice to start.";
+    const values = synced ? [frame.earlier, frame.previous, frame.current || "♫", frame.next, frame.later]
+        : ["", "", fallback, hint, ""];
+    lyrics.classList.toggle("synced", synced);
+    const changed = rows[2].textContent !== values[2];
+    rows.forEach((row,i) => {
+        if (row.textContent !== (values[i] ?? "")) row.textContent = values[i] ?? "";
+    });
+    if (changed && synced && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.getElementById("verses")!.animate(
+            [{transform:"translateY(22px)",opacity:.65},{transform:"translateY(0)",opacity:1}],
+            {duration:320,easing:"ease-out"});
     }
 }

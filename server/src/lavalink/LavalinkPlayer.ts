@@ -68,6 +68,8 @@ export class LavalinkPlayer {
         return {
             lyrics: this.key ? {
                 status: this.lyricStatus, index: i,
+                earlier: this.cues[i-2]?.text ?? "",
+                later: this.cues[i+2]?.text ?? "",
                 previous: this.cues[i-1]?.text ?? "",
                 current: this.cues[i]?.text ?? "",
                 next: this.cues[i+1]?.text ?? ""

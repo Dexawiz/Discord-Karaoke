@@ -14,6 +14,11 @@ export function renderChatMessage(
         `${username}: ${message}`;
 
     chat.appendChild(element);
+    if (chat.childElementCount > 200) chat.firstElementChild?.remove();
+    chat.scrollTop = chat.scrollHeight;
+    if (document.getElementById("chat")!.hidden || document.body.classList.contains("focused")) {
+        document.querySelector('[data-panel="chat"]')!.classList.add("unread");
+    }
 }
 
 export function clearChat(): void {
