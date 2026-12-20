@@ -6,8 +6,8 @@ export function createMusicRoutes(provider: Pick<MusicProvider, "search">): Rout
 
     router.get("/search", async (req, res) => {
         const query = req.query.q ?? "";
-        if (typeof query !== "string" || query.length > 100) {
-            res.status(400).json({ error: "Expected one query of up to 100 characters" });
+        if (typeof query !== "string" || query.length > (/^(yt:\s*)?https?:/i.test(query.trim()) ? 1024 : 100)) {
+            res.status(400).json({ error: "Use one title (100 characters) or video URL (1024 characters)" });
             return;
         }
 

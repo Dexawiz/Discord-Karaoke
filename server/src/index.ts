@@ -1,3 +1,4 @@
+import { startAudioNode } from "./lavalink/managed.js";
 import { catalog, musicService } from "./music/catalog.js";
 import { createMusicRoutes } from "./routes/musicRoutes.js";
 import express from "express";
@@ -35,6 +36,13 @@ app.use(express.static(clientDistPath));
 
 const server = createServer(app);
 
+const stopAudio = await startAudioNode();
+async function shutdown() {
+    await stopAudio();
+    process.exit(0);
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
 const bot = new MusicBot();
 
 setupWebSocketServer(server, bot.voice);

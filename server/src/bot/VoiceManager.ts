@@ -1,3 +1,4 @@
+import { usesAudioNode } from "../lavalink/engine.js";
 import { LavalinkVoice } from "../lavalink/LavalinkVoice.js";
 import { MusicPlayer } from "../music/MusicPlayer.js";
 import type { MusicAction, MusicState, QueueCommand } from "@karaoke/shared";
@@ -231,7 +232,7 @@ export class VoiceManager {
             throw new Error("Voice channel is full");
         }
 
-        if (process.env.AUDIO_ENGINE === "lavalink") {
+        if (usesAudioNode()) {
             const connection = new LavalinkVoice(guild, channelId, () => this.close(session), state => {
                 if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
             });
@@ -245,7 +246,7 @@ export class VoiceManager {
                 this.onChange(instanceId, "ready");
             } catch {
                 this.close(session);
-                throw new Error("Check Lavalink, its password and Discord voice connectivity");
+                throw new Error("Check the audio server, its password and Discord voice connectivity");
             }
             return;
         }

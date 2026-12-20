@@ -65,7 +65,7 @@ export function initSongSearch(): void {
         const query = input.value.trim();
         status.textContent = "Searching…";
         list.replaceChildren();
-        timer = window.setTimeout(() => void search(query, controller.signal), query ? 250 : 0);
+        timer = window.setTimeout(() => void search(query, controller.signal), query ? 500 : 0);
     }
 
     input.addEventListener("input", refresh);

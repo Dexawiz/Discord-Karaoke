@@ -1,3 +1,4 @@
+import { nodeName } from "./engine.js";
 // Print diagnostics locally only. Never log the entire event, stream URL or request.
 export function explainException(value: unknown): string {
     if (!value || typeof value !== "object") return "No exception details";
@@ -11,5 +12,5 @@ export function explainException(value: unknown): string {
 }
 
 export function debugLavalink(message: string) {
-    if (process.env.MUSIC_DEBUG === "1") console.error("[Lavalink] " + message);
+    if (process.env.MUSIC_DEBUG === "1") console.error("[" + nodeName() + "] " + message);
 }

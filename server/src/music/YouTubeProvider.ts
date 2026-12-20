@@ -7,14 +7,15 @@ export interface RemoteTrack { song: Song; encoded: string }
 
 function identifierFor(query: string) {
     const text = query.replace(/^yt:\s*/i, "").trim();
-    if (!text || text.length > 100) throw new Error("Use yt: followed by a title or a short video link");
+    if (!text || text.length > (/^https?:/i.test(text) ? 1024 : 100)) throw new Error("Use yt: followed by a title or a short video link");
     if (!/^https?:/i.test(text)) return "ytsearch:" + text;
 
     const url = new URL(text);
     const host = url.hostname;
+    const special = /^\/(?:shorts|embed|live)\/([\w-]{11})\/?$/.exec(url.pathname);
     const id = host === "youtu.be" ? url.pathname.slice(1)
         : ["youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com"].includes(host)
-            && url.pathname === "/watch" ? url.searchParams.get("v") : null;
+            ? (url.pathname === "/watch" ? url.searchParams.get("v") : special?.[1]) : null;
     if (!id || !/^[\w-]{11}$/.test(id)) throw new Error("Expected a YouTube video link");
     return "https://www.youtube.com/watch?v=" + id;
 }
@@ -44,7 +45,7 @@ export class YouTubeProvider {
             if (response.loadType === "error") debugLavalink("Search: " + explainException(response.data));
             const tracks = response.loadType === "search" ? response.data
                 : response.loadType === "track" ? [response.data] : null;
-            if (!Array.isArray(tracks)) throw new Error("YouTube lookup failed. Check Lavalink logs.");
+            if (!Array.isArray(tracks)) throw new Error("YouTube lookup failed. Check audio server logs.");
             const found = new Map<string, Song>();
             for (const track of tracks.slice(0, 20)) {
                 const info = track?.info;

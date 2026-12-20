@@ -1,13 +1,7 @@
 import WebSocket from "ws";
 import { posix } from "node:path";
 
-function config() {
-    const password = process.env.LAVALINK_PASSWORD;
-    if (!password) throw new Error("Missing LAVALINK_PASSWORD");
-    const url = new URL(process.env.LAVALINK_URL || "http://127.0.0.1:2333");
-    if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid Lavalink URL");
-    return { origin: url.origin, headers: { Authorization: password } };
-}
+import { nodeConfig as config, isRezalet, musicFolder, nodeName } from "./engine.js";
 
 export async function request(path: string, method = "GET", data?: unknown) {
     const { origin, headers } = config();
@@ -15,7 +9,7 @@ export async function request(path: string, method = "GET", data?: unknown) {
         method, headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify(data), signal: AbortSignal.timeout(8000), redirect: "error"
     });
-    if (!response.ok) throw new Error("Lavalink HTTP " + response.status);
+    if (!response.ok) throw new Error(nodeName() + " HTTP " + response.status);
     return response.status === 204 ? null : response.json();
 }
 
@@ -29,8 +23,8 @@ export function connect(userId: string) {
 
 // Only server-side catalog filenames are passed here.
 export async function load(filename: string) {
-    const identifier = posix.join(process.env.LAVALINK_MUSIC_DIR || "/music", filename);
+    const identifier = posix.join(isRezalet() ? process.env.REZALET_MUSIC_DIR || musicFolder() : process.env.LAVALINK_MUSIC_DIR || "/music", filename);
     const result = await request("loadtracks?" + new URLSearchParams({ identifier }));
-    if (result.loadType !== "track" || !result.data?.encoded) throw new Error("Cannot load audio in Lavalink");
+    if (result.loadType !== "track" || !result.data?.encoded) throw new Error("Cannot load audio in " + nodeName());
     return result.data;
 }
