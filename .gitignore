@@ -7,3 +7,5 @@ dist/
 .vscode/
 .idea/
 *.log
+# Local music
+server/assets/music/*.mp3
