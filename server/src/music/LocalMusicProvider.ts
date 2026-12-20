@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { open, readdir } from "node:fs/promises";
-import { join, parse } from "node:path";
+import { basename, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StreamType } from "@discordjs/voice";
 import { parseFile } from "music-metadata";
@@ -95,6 +95,12 @@ export class LocalMusicProvider implements MusicProvider {
     async getSong(id: string): Promise<Song | null> {
         const entry = this.catalog.get(id);
         return entry ? { ...entry.song } : null;
+    }
+
+    filename(id: string): string {
+        const entry = this.catalog.get(id);
+        if (!entry) throw new Error("Song not found");
+        return basename(entry.path);
     }
 
     async getAudioSource(id: string): Promise<AudioSource> {

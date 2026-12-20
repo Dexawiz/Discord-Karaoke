@@ -11,6 +11,7 @@
   "scripts": {
     "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
     "start": "node server/dist/index.js",
+    "dev:music": "npm run build -w shared && node --env-file-if-exists=server/.env.local --import tsx server/src/dev/music.ts",
     "dev:client": "npm run dev -w client",
     "dev:server": "npm run dev -w server",
     "dev:shared": "npm run dev -w shared"

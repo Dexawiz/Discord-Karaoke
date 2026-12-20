@@ -1,3 +1,4 @@
+import { LavalinkVoice } from "../lavalink/LavalinkVoice.js";
 import { MusicPlayer } from "../music/MusicPlayer.js";
 import type { MusicAction, MusicState, QueueCommand } from "@karaoke/shared";
 import {
@@ -25,9 +26,9 @@ export interface VoiceTarget {
 }
 
 interface Session {
-    music?: MusicPlayer;
+    music?: MusicPlayer | LavalinkVoice["music"];
     target: VoiceTarget;
-    connection: VoiceConnection;
+    connection: VoiceConnection | LavalinkVoice;
     status: VoiceStatus;
 }
 
@@ -59,13 +60,15 @@ export class VoiceManager {
         const session = this.sessions.get(guildId);
         const guild = this.client.guilds.cache.get(guildId);
         if (!this.client.isReady() || !session || session.status !== "ready" ||
-            session.connection.state.status !== VoiceConnectionStatus.Ready ||
+            (session.connection instanceof LavalinkVoice ? !session.connection.ready :
+                session.connection.state.status !== VoiceConnectionStatus.Ready) ||
             session.target.instanceId !== instanceId || session.target.channelId !== channelId ||
             guild?.voiceStates.cache.get(userId)?.channelId !== channelId ||
             guild.members.me?.voice.channelId !== channelId) {
             throw new Error("Join the same voice channel as the bot");
         }
-        session.music ??= new MusicPlayer(session.connection, state => {
+        if (session.connection instanceof LavalinkVoice) session.music = session.connection.music;
+        else session.music ??= new MusicPlayer(session.connection, state => {
             if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
         });
         if (typeof action === "object") return session.music.updateQueue(action, username);
@@ -107,6 +110,7 @@ export class VoiceManager {
         session.music?.destroy();
 
         if (
+            session.connection instanceof LavalinkVoice ||
             session.connection.state.status !==
             VoiceConnectionStatus.Destroyed
         ) {
@@ -225,6 +229,25 @@ export class VoiceManager {
 
         if (channel.full && !me.voice.channelId) {
             throw new Error("Voice channel is full");
+        }
+
+        if (process.env.AUDIO_ENGINE === "lavalink") {
+            const connection = new LavalinkVoice(guild, channelId, () => this.close(session), state => {
+                if (this.sessions.get(guildId) === session) this.onMusic(instanceId, state);
+            });
+            const session: Session = { target, connection, music: connection.music, status: "connecting" };
+            this.sessions.set(guildId, session);
+            this.onChange(instanceId, "connecting");
+            try {
+                await connection.join(this.client.user.id);
+                if (this.sessions.get(guildId) !== session) return;
+                session.status = "ready";
+                this.onChange(instanceId, "ready");
+            } catch {
+                this.close(session);
+                throw new Error("Check Lavalink, its password and Discord voice connectivity");
+            }
+            return;
         }
 
         // Create voice connection
