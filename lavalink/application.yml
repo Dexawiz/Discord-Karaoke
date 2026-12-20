@@ -1,0 +1,21 @@
+server:
+  port: 2333
+  address: 0.0.0.0
+lavalink:
+  server:
+    playerUpdateInterval: 1
+    sources:
+      local: true
+      http: false
+      youtube: false
+      soundcloud: false
+      bandcamp: false
+      twitch: false
+      vimeo: false
+      nico: false
+logging:
+  request:
+    enabled: false
+    includePayload: false
+  level:
+    lavalink.server.io.RequestLoggingFilter: "OFF"

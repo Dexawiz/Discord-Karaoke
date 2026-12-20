@@ -1,0 +1,11 @@
+.gitignore
+README.md
+client/.env.example
+client/index.html
+client/package.json
+client/src/discord/discordSdk.ts
+client/src/main.ts
+client/src/ui/discordView.ts
+client/src/websocket/messageHandler.ts
+client/vite.config.ts
+package-lock.json

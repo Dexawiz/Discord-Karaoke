@@ -1,0 +1,10 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.3.0
+    ports:
+      - "127.0.0.1:2333:2333"
+    environment:
+      LAVALINK_SERVER_PASSWORD: ${LAVALINK_PASSWORD:?Set LAVALINK_PASSWORD in server/.env.local}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - ./server/assets/music:/music:ro
