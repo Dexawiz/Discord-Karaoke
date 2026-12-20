@@ -30,7 +30,7 @@ The deployed Discord Activity uses its configured remote backend.
 ## Runtime
 
 On x64 Windows and Linux, managed mode uses curl and tar, checks the SHA-256 of
-the official 1.7.1 archive, and reuses a verified archive from the OS temporary
+the official 1.8.0 archive, and reuses a verified archive from the OS temporary
 folder. A temporary config binds to 127.0.0.1:2334 with a random password.
 Only server/assets/music is configured for local playback. The child process
 does not receive the bot token via environment variables. No binary is committed.

@@ -12,18 +12,18 @@ function prepare(dir: string) {
     const win = process.platform === "win32";
     if (process.arch !== "x64" || (!win && process.platform !== "linux"))
         throw new Error("Managed RezaletLink requires Windows/Linux x64. Alternatively set REZALET_URL.");
-    const base = "rezaletlink-v1.7.1-x86_64-" + (win ? "pc-windows-msvc" : "unknown-linux-gnu");
+    const base = "rezaletlink-v1.8.0-x86_64-" + (win ? "pc-windows-msvc" : "unknown-linux-gnu");
     const archive = base + (win ? ".zip" : ".tar.gz");
-    const expected = win ? "2ae5e77ed1e482cd03d7f4a1c2c972fbb94d9d0282baed881283d22ff12de9c2"
-        : "08f43cf77ea14eff2ef921603cbdf30a989420ae9c363ecafcc356e660f440de";
+    const expected = win ? "f851b0dd4666b76ff6127d924c7ed11d1a3edb3b10a30ac156878b94690978e8"
+        : "1629dc841ec8cf130ee8678ca664f45671eb9066fae0ac042385c45504f03cab";
     const file = join(dir, archive);
     const cache = join(tmpdir(), archive);
     const valid = (path: string) => existsSync(path) && createHash("sha256").update(readFileSync(path)).digest("hex") === expected;
     if (valid(cache)) copyFileSync(cache, file);
     else {
-        console.log("Downloading RezaletLink 1.7.1");
+        console.log("Downloading RezaletLink 1.8.0");
         execFileSync(win ? "curl.exe" : "curl", ["--proto","=https","--proto-redir","=https",
-            "-fsSL","--max-time","120","https://rezaletlink.com/downloads/v1.7.1/"+archive,"-o",archive],
+            "-fsSL","--max-time","120","https://rezaletlink.com/downloads/v1.8.0/"+archive,"-o",archive],
             {cwd:dir,stdio:"inherit"});
     }
     if (!valid(file)) throw new Error("RezaletLink SHA-256 mismatch");
@@ -93,7 +93,7 @@ export async function startAudioNode(): Promise<() => Promise<void>> {
             try {
                 const response = await fetch(origin+"/v4/info",{headers,redirect:"error",signal:AbortSignal.timeout(800)});
                 if (response.ok && (await response.json()).git?.commit === "rezaletlink") {
-                    console.log("RezaletLink 1.7.1 ready on 2334");
+                    console.log("RezaletLink 1.8.0 ready on 2334");
                     return stop;
                 }
             } catch { /* starting */ }
