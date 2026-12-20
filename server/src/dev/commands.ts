@@ -7,7 +7,7 @@ interface Controls {
     scan(): Promise<number>;
 }
 
-export const help = "search <title or URL> | search local:<title> | search yt:<title> | list | play <n> | queue <n> | queue | remove <n> | now | pause | resume | skip | stop | rescan | leave";
+export const help = "search <title or URL> | search local:<title> | search yt:<title> | list | play <n> | queue <n> | queue | remove <n> | now | lyrics on/off | pause | resume | skip | stop | rescan | leave";
 
 function item<T>(list: T[], value: string): T {
     const index = Number(value) - 1;

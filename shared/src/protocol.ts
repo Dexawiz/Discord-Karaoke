@@ -44,6 +44,13 @@ const QueueEntrySchema = z.object({
 export type QueueEntry = z.infer<typeof QueueEntrySchema>;
 
 const MusicStateSchema = z.object({
+    lyrics: z.object({
+        status: z.enum(["loading", "synced", "missing", "error"]),
+        index: z.number().int(),
+        previous: z.string().max(400),
+        current: z.string().max(400),
+        next: z.string().max(400)
+    }).optional(),
     type: z.literal("MUSIC_STATE"),
     title: z.string(),
     artist: z.string().optional(),

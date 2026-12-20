@@ -28,6 +28,7 @@ stop.onclick = () => send("STOP");
 function render(state: MusicState): void {
     if (!socket) return;
     renderQueue(state.queue ?? []);
+    renderLyrics(state);
     title.textContent = state.title;
     label.textContent = (state.artist ?? "Instrumental demo") + " · " + state.status;
     progress.max = state.durationMs;
@@ -97,4 +98,27 @@ function renderQueue(items: QueueEntry[]): void {
         row.append(info, remove);
         return row;
     }));
+}
+
+const lyrics = document.querySelector<HTMLElement>("#lyrics")!;
+const before = document.querySelector<HTMLElement>("#lyric-before")!;
+const current = document.querySelector<HTMLElement>("#lyric-current")!;
+const after = document.querySelector<HTMLElement>("#lyric-after")!;
+
+function renderLyrics(state: MusicState) {
+    const frame = state.lyrics;
+    lyrics.hidden = !frame || state.status === "buffering";
+    if (!frame || lyrics.hidden) return;
+    const text = frame.status === "synced" ? frame.current || "♫"
+        : frame.status === "missing" ? "No synced lyrics"
+        : frame.status === "loading" ? "Looking for lyrics…" : "Lyrics unavailable";
+    if (before.textContent !== frame.previous) before.textContent = frame.previous;
+    if (after.textContent !== frame.next) after.textContent = frame.next;
+    if (current.textContent !== text) {
+        current.textContent = text;
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            current.animate([{opacity: .45, transform: "translateY(6px)"}, {opacity: 1, transform: "translateY(0)"}],
+                { duration: 230, easing: "ease-out" });
+        }
+    }
 }

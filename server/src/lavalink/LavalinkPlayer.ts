@@ -1,3 +1,4 @@
+import { loadLyrics, lineAt, type Cue } from "../music/lyrics.js";
 import { randomUUID } from "node:crypto";
 import type { MusicAction, MusicState, QueueCommand, Song } from "@karaoke/shared";
 import type { RemoteTrack } from "../music/YouTubeProvider.js";
@@ -20,10 +21,57 @@ export class LavalinkPlayer {
 
     constructor(private readonly patch: (body: object) => Promise<unknown>,
         private readonly publish: (state: MusicState) => void,
-        private readonly resolveTrack = load) {}
+        private readonly resolveTrack = load,
+        private readonly lookup = loadLyrics) {}
+
+    private cues: Cue[] = [];
+    private lyricStatus: NonNullable<MusicState["lyrics"]>["status"] = "loading";
+    private timer?: NodeJS.Timeout;
+    private anchor = 0;
+
+    // Position updates can be seconds apart. Re-anchor after each node update.
+    private elapsed() {
+        return this.position + (this.status === "playing" ? performance.now() - this.anchor : 0);
+    }
+
+    private scheduleLine() {
+        clearTimeout(this.timer);
+        if (this.closed || this.status !== "playing") return;
+        const ms = this.elapsed();
+        const next = this.cues[lineAt(this.cues, ms) + 1];
+        if (!next) return;
+        this.timer = setTimeout(() => {
+            if (this.closed || this.status !== "playing") return;
+            // Arm first so a timer firing just before a boundary cannot skip a cue.
+            this.scheduleLine();
+            this.publish({ ...this.snapshot(), positionMs: Math.round(this.elapsed()) });
+        }, Math.max(1, Math.ceil(next.at - ms)));
+        this.timer.unref();
+    }
+
+    private async fetchLyrics(key: string, encoded: string, filename?: string) {
+        try {
+            const cues = await this.lookup(encoded, filename);
+            if (this.closed || this.key !== key) return;
+            this.cues = cues;
+            this.lyricStatus = cues.length ? "synced" : "missing";
+        } catch {
+            if (this.closed || this.key !== key) return;
+            this.lyricStatus = "error";
+        }
+        this.scheduleLine();
+        this.publish(this.snapshot());
+    }
 
     snapshot(): MusicState {
+        const i = lineAt(this.cues, this.elapsed());
         return {
+            lyrics: this.key ? {
+                status: this.lyricStatus, index: i,
+                previous: this.cues[i-1]?.text ?? "",
+                current: this.cues[i]?.text ?? "",
+                next: this.cues[i+1]?.text ?? ""
+            } : undefined,
             type: "MUSIC_STATE", title: this.song?.title ?? "Night Tram",
             artist: this.song?.artist, songId: this.song?.id,
             durationMs: this.song?.durationMs ?? 32000, positionMs: this.position,
@@ -46,7 +94,8 @@ export class LavalinkPlayer {
         const remote = pinned ?? (id ? youtube.get(id) : undefined);
         const song = remote?.song ?? (id ? await catalog.getSong(id) : undefined);
         if (id && !song) throw new Error("Unknown song");
-        const track = remote ?? await this.resolveTrack(song ? catalog.filename(song.id) : "demo.ogg");
+        const filename = remote ? undefined : song ? catalog.filename(song.id) : "demo.ogg";
+        const track = remote ?? await this.resolveTrack(filename!);
         if (this.closed) return;
         const key = randomUUID();
         await this.patch({ track: { encoded: track.encoded, userData: { key } }, paused: false, position: 0 });
@@ -56,6 +105,10 @@ export class LavalinkPlayer {
         this.key = key;
         this.position = 0;
         this.status = "buffering";
+        clearTimeout(this.timer);
+        this.cues = [];
+        this.lyricStatus = "loading";
+        void this.fetchLyrics(key, track.encoded, filename);
     }
 
     private async advance() {
@@ -81,13 +134,17 @@ export class LavalinkPlayer {
             if (action === "STOP") {
                 await this.patch({ track: { encoded: null } });
                 this.stopped = true;
+                clearTimeout(this.timer);
                 this.key = undefined;
                 this.position = 0;
                 this.status = "idle";
             } else if (this.key) {
                 const paused = action === "PAUSE";
                 await this.patch({ paused });
+                if (this.status === "playing") this.position = Math.round(this.elapsed());
+                this.anchor = performance.now();
                 this.status = paused ? "paused" : "playing";
+                this.scheduleLine();
             }
         });
     }
@@ -112,12 +169,21 @@ export class LavalinkPlayer {
         return this.run(async () => {
             if (!this.key) return;
             if (type === "playerUpdate") {
-                if (this.status === "playing" && typeof position === "number") this.position = position;
+                if (this.status === "playing" && typeof position === "number" && position >= 0) {
+                    this.position = position;
+                    this.anchor = performance.now();
+                    this.scheduleLine();
+                }
                 return;
             }
             if (key !== this.key) return;
-            if (type === "TrackStartEvent" && this.status === "buffering") this.status = "playing";
+            if (type === "TrackStartEvent" && this.status === "buffering") {
+                this.anchor = performance.now();
+                this.status = "playing";
+                this.scheduleLine();
+            }
             if (type === "TrackEndEvent" && (reason === "finished" || reason === "loadFailed")) {
+                clearTimeout(this.timer);
                 this.key = undefined;
                 this.status = "idle";
                 this.position = 0;
@@ -127,5 +193,5 @@ export class LavalinkPlayer {
         });
     }
 
-    destroy() { this.closed = true; }
+    destroy() { clearTimeout(this.timer); this.closed = true; }
 }

@@ -69,3 +69,21 @@ body {
 #voice-hint { color: #cecae6; }
 #song-results li, #music .controls { flex-wrap: wrap; gap: 6px; }
 #song-results li > div { min-width: 90px; }
+
+#lyrics {
+    margin-top: 16px;
+    padding: 16px 4px;
+    border-block: 1px solid #ffffff24;
+    overflow-wrap: anywhere;
+    color: #b7b1cd;
+    line-height: 1.35;
+    font-size: 15px;
+}
+#lyrics > div { min-height: 1.35em; }
+#lyric-current {
+    margin: 8px 0;
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 750;
+    color: #fff;
+    letter-spacing: -.025em;
+}

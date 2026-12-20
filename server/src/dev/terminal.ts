@@ -40,7 +40,22 @@ export async function runTerminal(client: Client, voice: VoiceManager, userId: s
         if (closed) return;
         const rl = terminal = createInterface({input:process.stdin, output:process.stdout, prompt:"music> "});
         rl.on("SIGINT", close);
+        let visible = false;
+        let last = "";
+        const display = (state: ReturnType<typeof voice.musicState>) => {
+            const frame = state?.lyrics;
+            if (!visible || !frame || state?.status === "buffering") { last = ""; return; }
+            const token = JSON.stringify([state?.songId, frame.status, frame.index]);
+            if (token === last) return;
+            last = token;
+            const text = frame.status === "synced" ? frame.current || "♫"
+                : frame.status === "loading" ? "Looking for lyrics…"
+                : frame.status === "missing" ? "No synced lyrics" : "Lyrics unavailable";
+            console.log("\n♪ " + text);
+            rl.prompt(true);
+        };
         voice.onMusic = (id, state) => {
+            if (id === instanceId && !closed) display(state);
             if (id === instanceId && state.error) {
                 console.error("\n" + state.error);
                 rl.prompt(true);
@@ -50,7 +65,14 @@ export async function runTerminal(client: Client, voice: VoiceManager, userId: s
         for await (const line of rl) {
             if (closed) break;
             try {
-                if (!await execute(line)) break;
+                const command = line.trim().toLowerCase();
+                if (/^lyrics(?: on| off)?$/.test(command)) {
+                    visible = command === "lyrics" ? !visible : command === "lyrics on";
+                    console.log(visible ? "Lyrics on" : "Lyrics off");
+                    last = "";
+                    display(voice.musicState(instanceId));
+                    if (last) continue;
+                } else if (!await execute(line)) break;
             } catch (error) {
                 console.error(error instanceof Error ? error.message : "Command failed");
             }
