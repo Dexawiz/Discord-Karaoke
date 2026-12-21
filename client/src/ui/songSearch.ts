@@ -15,7 +15,7 @@ function songRow(song: Song): HTMLLIElement {
 
     const art = document.createElement("span");
     art.className = "cover";
-    paint(art, song.id, song.title);
+    paint(art, song.id, song.title, song.coverUrl);
     const name = document.createElement("strong");
     name.textContent = name.title = song.title;
     info.append(name);

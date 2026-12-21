@@ -108,14 +108,24 @@ async function initializeDiscord(): Promise<void> {
 let socket: WebSocket | undefined;
 
 function startSocket(ticket?: string): void {
+    let viewer = false;
     const connection = connectWebSocket(data => {
         localSearchMessage(data,connection);
         if (data.type === "CONNECTED") {
             socket = connection;
-            if (ticket) renderDiscordStatus("Discord authenticated");
+            viewer = !!data.viewer;
+            if (viewer) {
+                document.body.classList.add("viewer");
+                renderDiscordStatus("Watching · Host controls playback");
+                document.querySelector<HTMLButtonElement>('[data-panel="upnext"]')!.click();
+            } else if (ticket) renderDiscordStatus("Discord authenticated");
             else setRoomControls(true);
         }
         if (ticket && data.type === "VOICE_STATE") {
+            if (viewer) {
+                if (data.status !== "ready") musicPanel.waitForHost();
+                return;
+            }
             voicePanel.update(connection, data.status);
             musicPanel.connect(data.status === "ready" ? connection : null);
         }

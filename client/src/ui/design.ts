@@ -25,15 +25,29 @@ export function icon(name: Icon) {
     return svg;
 }
 
-export function paint(element: HTMLElement, id: string, title: string) {
-    if (element.dataset.song === id) return;
+export function paint(element: HTMLElement, id: string, title: string, coverUrl?: string | null) {
+    const url = coverUrl && /^\/api\/covers\/[\w-]{11}$/.test(coverUrl) ? coverUrl : "";
+    if (element.dataset.song === id && element.dataset.cover === url) return;
+    element.replaceChildren();
+    element.dataset.cover = url;
     element.dataset.song = id;
     const demo = !id || title === 'Night Tram';
     const hue = [...id].reduce((n,c) => (n * 31 + c.charCodeAt(0)) % 360, 9);
     element.classList.toggle('abstract', !demo);
     element.dataset.pattern = String(Math.floor(hue / 7) % 4);
     element.style.setProperty('--h',String(hue));
-    if (element.id === 'cover') document.body.style.setProperty('--h', String(demo ? 9 : hue));
+    const main = element.id === 'cover';
+    if (main) document.body.style.setProperty('--h', String(demo ? 9 : hue));
+    if (!url) return;
+    const image = new Image();
+    image.alt = "";
+    image.decoding = "async";
+    image.loading = main ? "eager" : "lazy";
+    image.fetchPriority = main ? "high" : "low";
+    image.onload = () => image.classList.add("loaded");
+    image.onerror = () => image.remove();
+    element.append(image);
+    image.src = url;
 }
 
 export function initDesign() {

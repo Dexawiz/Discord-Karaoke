@@ -29,7 +29,7 @@ stop.onclick = () => send("STOP");
 function render(state: MusicState): void {
     renderQueue(state.queue ?? []);
     renderLyrics(state);
-    paint(cover, state.songId ?? "", state.title);
+    paint(cover, state.songId ?? "", state.title, state.coverUrl);
     title.title = title.textContent = state.title;
     label.textContent = state.artist && state.artist !== "Unknown artist" ? state.artist : state.title === "Night Tram" ? "Instrumental demo" : "Unknown artist";
     document.body.dataset.playback = state.status;
@@ -50,6 +50,10 @@ function render(state: MusicState): void {
 }
 
 export const musicPanel = {
+    waitForHost() {
+        render({type:"MUSIC_STATE",title:"Waiting for host",artist:"Karaoke Party",
+            durationMs:1,positionMs:0,status:"idle",queue:[]});
+    },
     enqueue(songId: string) { queueCommand({ type: "QUEUE_ADD", songId }); },
     get connected() { return socket !== null; },
     playSong(songId: string) {
@@ -102,7 +106,10 @@ function renderQueue(items: QueueEntry[]): void {
         remove.append(icon("close"));
         remove.setAttribute("aria-label", "Remove " + item.title);
         remove.onclick = () => queueCommand({ type: "QUEUE_REMOVE", entryId: item.entryId });
-        row.append(info, remove);
+        const art = document.createElement("span");
+        art.className = "cover";
+        paint(art,item.songId,item.title,item.coverUrl);
+        row.append(art, info, remove);
         return row;
     }));
 }
@@ -120,8 +127,9 @@ function renderLyrics(state: MusicState) {
         : frame?.status === "loading" ? "Looking for lyrics…"
         : frame?.status === "error" ? "Lyrics unavailable" : "No synced lyrics";
     const hint = state.status !== "idle" ? "" : socket ? "Press play or choose a song from Search." : "Connect to voice to start.";
+    const waiting = document.body.classList.contains("viewer") && state.status === "idle";
     const values = synced ? [frame.earlier, frame.previous, frame.current || "♫", frame.next, frame.later]
-        : ["", "", fallback, hint, ""];
+        : ["", "", waiting ? "Waiting for host" : fallback, waiting ? "Lyrics will appear when playback starts." : hint, ""];
     lyrics.classList.toggle("synced", synced);
     const changed = rows[2].textContent !== values[2];
     rows.forEach((row,i) => {

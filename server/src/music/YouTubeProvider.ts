@@ -54,7 +54,7 @@ export class YouTubeProvider {
                 const id = createHash("sha256").update("youtube:" + info.identifier).digest("hex");
                 const result = SongSchema.safeParse({
                     id, title: info.title, artist: info.author || "Unknown artist", durationMs: info.length,
-                    album: null, coverUrl: null, provider: "youtube"
+                    album: null, coverUrl: "/api/covers/" + info.identifier, provider: "youtube"
                 });
                 if (!result.success) continue;
                 this.tracks.delete(id);

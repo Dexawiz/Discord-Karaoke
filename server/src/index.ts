@@ -1,3 +1,4 @@
+import { covers } from "./routes/covers.js";
 import { setupRelay } from "./dev/relay.js";
 import { startAudioNode } from "./lavalink/managed.js";
 import { catalog, musicService } from "./music/catalog.js";
@@ -20,6 +21,7 @@ app.use(express.json());
 // HTTP API
 
 app.use("/api", appRoutes);
+app.use("/api/covers", covers);
 app.use("/api/auth", authRoutes);
 
 const relayMode = process.env.KARAOKE_LOCAL_BOT === "true";

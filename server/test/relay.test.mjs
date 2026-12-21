@@ -46,7 +46,7 @@ test("relay authenticates both peers, then search and play use the worker catalo
     process.env.DISCORD_CLIENT_ID = "app";
     process.env.DISCORD_BOT_TOKEN = "test";
     t.mock.method(globalThis,"fetch",async () => Response.json({
-        application_id:"app",instance_id:"room",users:[owner],location:{guild_id:"guild",channel_id:"channel"}
+        application_id:"app",instance_id:"room",users:[owner,"2".repeat(18)],location:{guild_id:"guild",channel_id:"channel"}
     }));
     await catalog.scan();
     let joined = false;
@@ -86,6 +86,51 @@ test("relay authenticates both peers, then search and play use the worker catalo
     send({type:"PLAY_SONG",songId:result.songs[0].id});
     assert.equal((await receive("MUSIC_STATE")).status,"playing");
     assert.deepEqual(calls[0],[owner,"PLAY",result.songs[0].id]);
+    const stranger = open();
+    await once(stranger,"open");
+    login(stranger,"3".repeat(18));
+    assert.equal((await once(stranger,"close"))[0],1008);
+    const wrongRoom = open();
+    await once(wrongRoom,"open");
+    wrongRoom.send(JSON.stringify({type:"AUTH",ticket:issueTicket({...identity,userId:"2".repeat(18),instanceId:"other"})}));
+    assert.equal((await once(wrongRoom,"close"))[0],1008);
+
+    const now = {
+        type:"MUSIC_STATE",title:"Night Tram",positionMs:8200,durationMs:32000,status:"playing",
+        coverUrl:"/api/covers/M7lc1UVf-VE",
+        lyrics:{status:"synced",index:2,previous:"one",current:"two",next:"three"},
+        queue:[{entryId:crypto.randomUUID(),songId:"demo",title:"Encore",artist:"Demo",addedBy:"Tester"}]
+    };
+    const published = receive("MUSIC_STATE");
+    voice.onMusic("room",now);
+    assert.deepEqual(await published,now);
+    const viewer = open();
+    await once(viewer,"open");
+    const frames = [];
+    const read = type => new Promise(resolve => {
+        function onMessage(raw) {
+            const message = ServerMessageSchema.parse(JSON.parse(raw.toString()));
+            frames.push(message);
+            if (message.type === type) { viewer.off("message",onMessage); resolve(message); }
+        }
+        viewer.on("message",onMessage);
+    });
+    const roomUpdate = receive("ROOM_STATE");
+    login(viewer,"2".repeat(18));
+    assert.deepEqual(await read("MUSIC_STATE"),now);
+    assert.equal((await roomUpdate).members.length,2);
+    assert.equal(frames[0].viewer,true);
+    assert.ok(frames.some(x=>x.type==="VOICE_STATE" && x.status==="ready"));
+    viewer.send(JSON.stringify({type:"MUSIC",action:"STOP"}));
+    assert.equal((await read("ERROR")).message,"Host controls playback");
+    viewer.send(JSON.stringify({type:"CHAT",message:"hello"}));
+    assert.equal((await receive("MESSAGE")).senderId,"2".repeat(18));
+    const paused = read("MUSIC_STATE");
+    voice.onMusic("room",{...now,status:"paused"});
+    assert.equal((await paused).status,"paused");
+    viewer.close();
+    assert.equal((await receive("ROOM_STATE")).members.length,1);
+    assert.equal(calls.length,1);
     tab.close();
     await once(worker,"close");
     assert.deepEqual(calls.at(-1),["release","room"]);

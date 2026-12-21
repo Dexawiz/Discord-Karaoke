@@ -75,7 +75,7 @@ export class LavalinkPlayer {
                 next: this.cues[i+1]?.text ?? ""
             } : undefined,
             type: "MUSIC_STATE", title: this.song?.title ?? "Night Tram",
-            artist: this.song?.artist, songId: this.song?.id,
+            artist: this.song?.artist, songId: this.song?.id, coverUrl: this.song?.coverUrl,
             durationMs: this.song?.durationMs ?? 32000, positionMs: this.position,
             status: this.status, queue: this.queue.snapshot()
         };

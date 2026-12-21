@@ -209,3 +209,18 @@ li button:last-child,#send-button { color: var(--accent) }
     nav svg, #voice-toggle svg { display:none }
     #voice-toggle { padding-inline:8px }
 }
+
+.cover { position:relative; overflow:hidden }
+.cover img {
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    opacity:0; transition:opacity .2s ease;
+}
+.cover img.loaded { opacity:1 }
+@media (prefers-reduced-motion: reduce) {
+    .cover img { transition:none }
+}
+
+.viewer [data-panel="catalog"], .viewer .controls, .viewer #queue button { display:none }
+.viewer #queue:empty::after { content:"The queue is empty." }
+.viewer nav { justify-content:space-around }
+.viewer .times { margin-bottom:0 }

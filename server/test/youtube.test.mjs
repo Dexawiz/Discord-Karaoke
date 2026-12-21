@@ -19,6 +19,7 @@ test("search accepts titles and normalizes video links without forwarding arbitr
     const [song] = await source.search("yt: Тест & Mix");
     assert.ok(ClientMessageSchema.safeParse({type:"PLAY_SONG",songId:song.id}).success);
     assert.equal(song.encoded,undefined);
+    assert.equal(song.coverUrl,"/api/covers/00000000001");
     await source.search("https://youtu.be/00000000001?list=foo");
     await assert.rejects(source.search("https://localhost/something"));
     assert.deepEqual(ids,["ytsearch:Тест & Mix","https://www.youtube.com/watch?v=00000000001"]);
@@ -45,6 +46,8 @@ test("remote queue retains playback data independently from search", async t => 
     await p.updateQueue({type:"QUEUE_ADD",songId:second.id},"User");
     assert.equal(calls[0].track.encoded,"stream1");
     assert.equal(p.snapshot().queue[0].title,"Song 2");
+    assert.equal(p.snapshot().coverUrl,"/api/covers/00000000001");
+    assert.equal(p.snapshot().queue[0].coverUrl,"/api/covers/00000000002");
     t.mock.method(youtube,"get",()=>undefined);
     await p.event("TrackEndEvent",calls[0].track.userData.key,"finished");
     assert.equal(calls[1].track.encoded,"stream2");

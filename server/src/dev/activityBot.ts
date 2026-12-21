@@ -1,3 +1,4 @@
+import { monitorRelay } from "./relayHeartbeat.js";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
@@ -41,10 +42,11 @@ async function main() {
             ws.on("error", e => console.error("Relay:",e.message));
             let fatal = false;
             let authenticated = false;
-            let seen = Date.now();
-            const check = setInterval(() => { if (Date.now()-seen > 55000) ws.terminate(); },10000);
-            ws.on("ping", () => { seen = Date.now(); });
-            const hello = setTimeout(() => ws.terminate(), 35000);
+            const diagnostics = monitorRelay(ws);
+            const hello = setTimeout(() => {
+                console.warn("Relay handshake timeout: no WORKER_READY");
+                ws.terminate();
+            }, 35000);
             ws.once("message", raw => {
                 clearTimeout(hello);
                 try {
@@ -59,7 +61,6 @@ async function main() {
                 }
             });
             const code = await new Promise<number>(resolve => ws.once("close", resolve));
-            clearInterval(check);
             clearTimeout(hello);
             if (fatal || (code === 1008 && !authenticated && !abort.signal.aborted)) {
                 console.error("Check KARAOKE_RELAY_KEY, DEV_USER_ID and Render mode.");
@@ -67,7 +68,7 @@ async function main() {
                 return;
             }
             if (!abort.signal.aborted) {
-                console.log("Relay closed",code,"Reconnecting…");
+                console.log("Relay closed", code, diagnostics(), "Reconnecting…");
                 await wait(code === 1000 ? 500 : 4000, undefined, {signal:abort.signal}).catch(() => {});
             }
         }

@@ -7,7 +7,7 @@ export class MusicQueue {
     add(song: Song, username: string): QueueEntry {
         if (this.entries.length >= 20) throw new Error("Queue full");
         const entry = {
-            entryId: randomUUID(), songId: song.id,
+            entryId: randomUUID(), songId: song.id, coverUrl: song.coverUrl,
             title: song.title.slice(0, 150), artist: song.artist.slice(0, 100),
             addedBy: username
         };

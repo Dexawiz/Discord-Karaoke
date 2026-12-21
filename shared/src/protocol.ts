@@ -18,6 +18,7 @@ export const ChatMessageSchema = z.object({
 export const ConnectedSchema = z.object({
     type: z.literal("CONNECTED"),
     clientId: z.string().uuid(),
+    viewer: z.boolean().optional(),
     localBot: z.boolean().optional()
 });
 
@@ -37,6 +38,7 @@ export const RoomLeftSchema = z.object({
 });
 
 const QueueEntrySchema = z.object({
+    coverUrl: z.string().nullable().optional(),
     entryId: z.string().uuid(),
     songId: z.string(),
     title: z.string(),
@@ -46,6 +48,7 @@ const QueueEntrySchema = z.object({
 export type QueueEntry = z.infer<typeof QueueEntrySchema>;
 
 const MusicStateSchema = z.object({
+    coverUrl: z.string().nullable().optional(),
     lyrics: z.object({
         status: z.enum(["loading", "synced", "missing", "error"]),
         index: z.number().int(),
